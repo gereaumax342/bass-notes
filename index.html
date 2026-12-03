@@ -26,7 +26,7 @@ header{display:flex;align-items:center;gap:12px}
 header h1{font-family:var(--display);font-size:26px;margin:0;line-height:1}
 header p{margin:2px 0 0;color:var(--muted);font-size:14px}
 .logo{width:64px;height:40px;flex:none}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .bar{display:flex;align-items:center;gap:10px}
 .track{flex:1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
 .fill{height:100%;background:var(--accent);width:0;transition:width .3s}
@@ -68,6 +68,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 
 <div class="pick">
 <select id="lesson" aria-label="Pick a lesson"></select>
+<select id="mode" aria-label="Study mode"><option value="learn">Learn: story, key, question</option><option value="review">Review: questions only</option><option value="map">Map: keys only</option></select>
 <select id="chapter" aria-label="Jump to a chapter"></select>
 </div>
 
@@ -85,12 +86,14 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <button id="again">Again</button><button id="back">Back</button><button id="slower">Break it down</button>
 <button id="example">Example</button><button id="wild">Exaggerate it</button><button id="compare">Compare them</button>
 <button id="slow">Slower</button><button id="fast">Faster</button><button id="where">Where am I</button>
-<button id="idk">I don't know</button><button id="drill">Key drill</button><button id="stop">Stop</button>
+<button id="idk">I don't know</button><button id="skip">Skip to question</button><button id="who">Who's who</button>
+<button id="drill">Key drill</button><button id="stop">Stop</button>
 </div>
 <div class="toggles">
 <button id="voice" aria-pressed="false">Read aloud: off</button>
 <button id="mic" aria-pressed="false">Voice commands: off</button>
 <button id="qmode" aria-pressed="true">Question mode: on</button>
+<button id="drive" aria-pressed="false">Driving mode: off</button>
 </div>
 <p class="note" id="note">Your spot saves on this device.</p>
 
@@ -102,6 +105,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <li>Paste what the AI gives back here, then load it.
 <textarea id="paste" aria-label="Paste the lesson file here" placeholder='{"title":"...","items":[...]}'></textarea>
 <button class="small" id="load">Load lesson</button> <button class="small" id="remove">Remove this lesson</button></li>
+<li>Your study log stays on this device. <button class="small" id="export">Copy my study log</button></li>
 </ol>
 <textarea id="promptbox" aria-label="Lesson prompt" hidden readonly></textarea>
 <p class="note" id="addnote"></p>
@@ -130,7 +134,7 @@ KEYS
 For every teaching line also write "s" (2 to 4 smaller steps in simpler words) and "e" (one concrete example).
 
 Return ONLY valid JSON, nothing before or after it, in exactly this shape:
-{"title":"<lesson name>","items":[
+{"title":"<lesson name>","cast":"<who the characters are and their key facts, under 100 words>","items":[
 {"t":"ch","x":"<chapter name>","r":"<one-sentence recap of this chapter>"},
 {"t":"p","x":"<teaching line>","s":"<broken down>","e":"<example>"},
 {"t":"p","x":"<plain meaning = term>","k":"<cue = target>","s":"...","e":"..."},
@@ -146,6 +150,15 @@ MY NOTES:
 const $=id=>document.getElementById(id);
 let talking=false,t1=null,t2=null,lessons={},cur='',L=[],base=0,marks=[],chapters=[],i=0,shown=false,speak=false,rec=null,listening=false;
 let qmode=true,rate=0.95,stats={},drill=null,againAt=-1,againN=0,restarts={};
+let mode='learn',drive=false,H={q:{},left:0},sig={},skipFrom=-1,goBackTo=-1,missed=[],lat=[],latWarned={},tShown=Date.now(),sess={fast:0,active:0},scope=null,suggesting=false;
+const now=()=>Date.now();
+function saveH(){try{localStorage.setItem('bassnotes-hist-'+cur,JSON.stringify(H))}catch(e){}}
+function reindex(){marks=[];chapters=[];L.forEach((it,n)=>{if(it.t==='m')marks.push([n,it.x]);if(it.t==='ch')chapters.push([n,it.x])})}
+function isQ(it){return it.t==='q'||it.t==='cq'}
+function fastTime(it){const w=textFor(it).split(' ').length;return w/2.5/(rate/0.95)+1.5+(isQ(it)?(it.o||it.t==='cq'?25:15):0)}
+function paceM(){return sess.fast>90?Math.min(4,Math.max(1,sess.active/sess.fast)):2.5}
+function minsLeft(){let s=0;for(let j=i+1;j<L.length;j++)s+=fastTime(L[j]);return Math.round(s*paceM()/60)}
+function sg(){const c=chapterOf(i)[0];return sig[c]||(sig[c]={R:0,C:0,D:0,q:0,miss:0,no:false})}
 try{const r=+localStorage.getItem('bassnotes-rate');if(r>=0.6&&r<=1.4)rate=r}catch(e){}
 function store(){try{const o={};for(const k in lessons)if(k!==BUILTIN.title&&k!==DEMO.title)o[k]=lessons[k];localStorage.setItem('bassnotes-lessons',JSON.stringify(o))}catch(e){}}
 function shuffle(a){a=a.slice();for(let n=a.length-1;n>0;n--){const m=Math.floor(Math.random()*(n+1));[a[n],a[m]]=[a[m],a[n]]}return a}
@@ -157,7 +170,7 @@ function flat(items){const out=[];
       sc.forEach(l=>out.push({t:'p',x:l,cat:c,set:it}));out.push({t:'p',x:c.line,k:c.line,cat:c,set:it});
       if(qmode&&c.q)out.push(cq(c.q,c,'teach'))}
     for(const p of it.pairs||[])(p.contrast||[]).forEach(l=>out.push({t:'p',x:l,set:it,pair:p}));
-    shuffle(it.mix||[]).forEach(m=>out.push(cq(m,null,'mix')));
+    if(!drive)shuffle(it.mix||[]).forEach(m=>out.push(cq(m,null,'mix')));
     (it.fade||[]).forEach(m=>out.push(cq(m,null,'fade')))}
   return out}
 function pctAt(n){if(!marks.length)return L.length>1?Math.round(100*n/(L.length-1)):100;
@@ -170,21 +183,31 @@ function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthe
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
 function note(m,aloud){$('note').textContent=m;if(aloud)say(m)}
 function open(name,keepSpot=true){
-  cur=name;drill=null;const les=lessons[name];L=flat(les.items);base=les.base||0;stats={right:0,wrong:0,idk:0,streak:0,pairs:{}};
-  marks=[];chapters=[];L.forEach((it,n)=>{if(it.t==='m')marks.push([n,it.x]);if(it.t==='ch')chapters.push([n,it.x])});
+  cur=name;drill=null;const les=lessons[name];let F=flat(les.items);base=les.base||0;stats={right:0,wrong:0,idk:0,streak:0,pairs:{},dR:0,dN:0};
+  sig={};missed=[];lat=[];skipFrom=goBackTo=-1;sess={fast:0,active:0};
+  H={q:{},left:0};try{const h=JSON.parse(localStorage.getItem('bassnotes-hist-'+name)||'null');if(h&&h.q)H=h}catch(e){}
+  if(scope){F=F.slice(scope[0],scope[1])}
+  if(mode==='review'){const qs=F.filter(isQ);const bad=shuffle(qs.filter(q=>H.q[q.x]&&H.q[q.x].ok===false)),rest=shuffle(qs.filter(q=>!(H.q[q.x]&&H.q[q.x].ok===false))).sort((a,b)=>((H.q[a.x]||{}).last||0)-((H.q[b.x]||{}).last||0));
+    if(qs.length){L=bad.concat(rest);base=0}else{mode='learn';$('mode').value='learn';L=F}}
+  else if(mode==='map'){L=[];let any=false;F.forEach(it=>{if(it.t==='ch')L.push(it);else if(it.k){L.push({t:'p',x:it.k});any=true}});if(!any){mode='learn';$('mode').value='learn';L=F}else base=0}
+  else L=F;
+  reindex();if(mode!=='learn')marks=[];
   $('lesson').innerHTML='';for(const k in lessons){const o=document.createElement('option');o.value=k;o.textContent=k;$('lesson').appendChild(o)}$('lesson').value=name;
   $('chapter').innerHTML='';chapters.forEach(([n,x])=>{const o=document.createElement('option');o.value=n;o.textContent=chName(x);$('chapter').appendChild(o)});
   i=0;if(name===BUILTIN.title){const s=chapters.find(c=>c[1].startsWith('Chunk 7'));if(s)i=s[0]}
-  if(keepSpot){try{const s=localStorage.getItem('bassnotes-spot-'+name);if(s!==null&&+s<L.length)i=+s}catch(e){}}
+  if(mode!=='learn'||scope)i=0;
+  else if(keepSpot){try{const s=localStorage.getItem('bassnotes-spot-'+name);if(s!==null&&+s<L.length)i=+s}catch(e){}}
   try{localStorage.setItem('bassnotes-last',name)}catch(e){}
-  render(false)}
+  const away=H.left&&now()-H.left>600000&&i>0&&mode==='learn';
+  render(false);
+  if(away){const c=L[chapterOf(i)[0]];$('ans').textContent='Welcome back. '+(c&&c.r?'Recap: '+c.r:'You are in '+chName(chapterOf(i)[1])+', '+pctAt(i)+'% done. Here is your last line again.');$('ans').hidden=false}}
 function labelsOf(set){return set.cats.map(c=>c.label)}
 function catOf(it){return it.cat||(it.set&&it.set.cats.find(c=>c.label===it.a))||null}
 function choices(list,fn){const box=$('choices');box.innerHTML='';list.forEach(l=>{const b=document.createElement('button');b.className='small';b.textContent=l;b.onclick=()=>fn(l);box.appendChild(b)})}
 function render(talk=true){
   const it=L[i];shown=false;$('ans').hidden=true;$('choices').innerHTML='';
-  const isQ=it.t==='q'||it.t==='cq';
-  $('kind').className='kind'+(isQ?' q':'');
+  const isq=isQ(it);
+  $('kind').className='kind'+(isq?' q':'');
   $('kind').textContent=it.t==='cq'?(it.phase==='mix'?'Mixed round: which one?':it.phase==='fade'?'Exam-style case: which one?':'Which one is that?'):it.t==='q'?'Practice question':it.t==='ch'?'New chapter':it.t==='m'?'Checkpoint':'Line';
   $('line').textContent=it.t==='q'?it.x:textFor(it);
   $('okay').textContent=it.t==='q'&&!it.o?'Show answer':'Okay';
@@ -192,15 +215,31 @@ function render(talk=true){
   if(it.t==='q'&&it.o)choices(it.o.map((o,n)=>'ABCD'[n]+': '+o),l=>answerOpt(it.o['ABCD'.indexOf(l[0])]));
   const p=pctAt(i);$('fill').style.width=p+'%';$('pct').textContent=p+'%';
   if(chapters.length)$('chapter').value=chapterOf(i)[0];
-  try{localStorage.setItem('bassnotes-spot-'+cur,String(i))}catch(e){}
-  quiet();if(talk)say(textFor(it)+(it.t==='cq'?' Is it '+labelsOf(it.set).join(', or ')+'?':it.t==='q'?(it.o?' Say the letter.':' Say okay when you have your answer.'):''))}
+  if(mode==='learn'&&!scope){try{localStorage.setItem('bassnotes-spot-'+cur,String(i))}catch(e){}}
+  tShown=now();H.left=tShown;saveH();suggesting=false;
+  quiet();if(talk)say((drive&&isQ(it)?'Question coming. Answer when it is safe. ':'')+textFor(it)+(it.t==='cq'?' Is it '+labelsOf(it.set).join(', or ')+'?':it.t==='q'?(it.o?' Say the letter.':' Say okay when you have your answer.'):''))}
 function reveal(t){$('ans').textContent=t;$('ans').hidden=false;say(t)}
-function grade(ok){if(ok){stats.right++;stats.streak++}else{stats.wrong++;stats.streak=0}}
+function grade(ok){const it=L[i],s=sg(),h=H.q[it.x]||(H.q[it.x]={first:now(),right:0,wrong:0});
+  if(now()-h.first>21600000){stats.dN++;if(ok)stats.dR++}
+  if(ok){stats.right++;stats.streak++;h.right++}else{stats.wrong++;stats.streak=0;h.wrong++;if(mode==='learn'&&!it.retry)missed.push(it)}
+  h.ok=ok;h.last=now();saveH();s.q++;if(!ok)s.miss++;
+  if(skipFrom>=0){if(!ok)goBackTo=skipFrom;else note('Right, so the part you skipped counts as done.');skipFrom=-1}
+  if(!ok)setTimeout(checkFit,0)}
+function checkFit(){const s=sg(),it=L[i];if(drive||mode!=='learn'||s.no||suggesting||scope)return;
+  const P=Math.min(1,0.2*s.R+0.15*s.C+0.15*s.D+0.4*(s.q?s.miss/s.q:0));
+  const inSet=!!it.set;const F=inSet?(qmode?0.9:0.35):0.9;const other=inSet?(qmode?0.6:0.9):0.5;
+  if(other-F*(1-P)<=0.10)return;suggesting=true;
+  const toQ=inSet&&!qmode;const m=toQ?'These are easy to mix up. Want question mode?':'This part is not sticking by listening. Want questions on just this chapter instead?';
+  $('ans').textContent=($('ans').hidden?'':$('ans').textContent+' ')+m;$('ans').hidden=false;say(m);
+  choices(['Yes, switch','No, keep going'],l=>{$('choices').innerHTML='';suggesting=false;if(l[0]==='N'){s.no=true;note('Okay, staying in this mode for this chapter.');return}
+    if(toQ){$('qmode').onclick();return}
+    const c=chapterOf(i)[0];const all=flat(lessons[cur].items);let a=all.findIndex(x=>x.t==='ch'&&x.x===L[c].x);if(a<0)a=0;let b=all.findIndex((x,n)=>n>a&&x.t==='ch');if(b<0)b=all.length;
+    scope=[a,b];mode='review';$('mode').value='review';open(cur,false);note('Questions only, this chapter. Pick Learn in the mode menu to go back to the story.')})}
 function answer(lab){const it=L[i];if(it.t!=='cq'||shown)return;shown=true;$('choices').innerHTML='';
   if(lab===it.a){grade(true);let m=it.right||('Right. '+it.a+'.');
     if(stats.streak>=3&&it.phase==='mix'){let j=i+1;while(j<L.length&&L[j].t==='cq'&&L[j].phase==='mix')j++;if(j>i+1){L.splice(i+1,j-i-1);marks=[];chapters=[];L.forEach((x,n)=>{if(x.t==='m')marks.push([n,x.x]);if(x.t==='ch')chapters.push([n,x.x])});m+=' Three right in a row, so the rest get harder: real exam-style cases.'}}
     reveal(m)}
-  else{grade(false);const key=[lab,it.a].sort().join(' vs ');stats.pairs[key]=(stats.pairs[key]||0)+1;
+  else{grade(false);sg().C++;const key=[lab,it.a].sort().join(' vs ');stats.pairs[key]=(stats.pairs[key]||0)+1;
     let m=it.wrong[lab]||('Not '+lab+'. It is '+it.a+'.');const c=catOf(it);if(!it.wrong[lab]&&c)m+=' '+c.line;
     if(stats.pairs[key]>=2){const p=(it.set.pairs||[]).find(p=>[p.a,p.b].sort().join(' vs ')===key);if(p)m+=' You mixed up '+key+' twice. Here is the difference: '+p.contrast.join(' ')}
     reveal(m)}}
@@ -211,12 +250,18 @@ function okay(){
   if(it.t==='cq'&&!shown){note('Pick one, or say "I don\'t know".',true);return}
   if(it.t==='q'&&!shown){if(it.o){note('Pick a letter, or say "I don\'t know".',true);return}
     shown=true;reveal('Answer: '+it.a+(it.w?' ('+it.w+')':''));$('okay').textContent='Okay';choices(['I had it','I missed it'],l=>{grade(l==='I had it');$('choices').innerHTML='';note(l==='I had it'?'Nice.':'Logged. It comes back in the key drill.')});return}
+  if(goBackTo>=0){i=goBackTo;goBackTo=-1;render();note('You missed that one, so here is the part you skipped.',true);return}
+  const dt=now()-tShown;sess.fast+=fastTime(it);sess.active+=Math.min(dt,120000)/1000;
+  if(it.t==='p'&&!speak){lat.push(dt);const l8=lat.slice(-8),c=chapterOf(i)[0];if(l8.length===8&&l8.every(x=>x<700)&&!latWarned[c]){latWarned[c]=1;lat=[];i++;render();note('Those okays came fast. Okay means go on, not "I know it". Say "Skip to question" to prove it.',true);return}}
+  const nx=L[i+1];if(missed.length&&mode==='learn'&&(!nx||nx.t==='m'||nx.t==='ch')){const add=missed.map(q=>Object.assign({},q,{retry:true}));missed=[];L.splice(i+1,0,{t:'p',x:'Before we move on: '+add.length+' you missed. Same questions again.'},...add);reindex()}
   if(i<L.length-1){i++;render()}else finish()}
 function finish(){const n=stats.right+stats.wrong;const bad=Object.keys(stats.pairs);
-  let m='You reached the end. ';if(n)m+='Questions: '+stats.right+' of '+n+' right. ';if(bad.length)m+='Mixed up: '+bad.join('; ')+'. ';
+  const keys=new Set(L.filter(x=>x.k).map(x=>x.k)).size;const rev=Object.values(H.q).filter(h=>h.ok===false).length;
+  let m=mode==='review'?'Review done. ':mode==='map'?'That is every key. ':'You finished the story. '+(keys?'It covers '+keys+' keys. ':'');if(n)m+='You answered '+stats.right+' of '+n+' right this session. ';if(stats.dN)m+='Delayed recall (asked again 6 or more hours after you first saw it): '+stats.dR+' of '+stats.dN+'. ';else if(n)m+='None of that is delayed recall yet, so come back tomorrow for the real score. ';if(rev)m+=rev+' in your review list. ';if(bad.length)m+='Mixed up: '+bad.join('; ')+'. ';
   m+='Okay means go on, not "I know it". Try the key drill, or answer new questions tomorrow.';$('line').textContent=m;$('choices').innerHTML='';$('ans').hidden=true;say(m)}
-function back(){if(drill){drill=null;render();return}if(i>0){i--;render()}}
-function again(){if(drill)return drillShow();if(againAt===i)againN++;else{againAt=i;againN=1}render();if(againN>=2)note('Heard twice. Try "Break it down" or "Example" instead of repeating.')}
+function back(){if(drill){if(drill.confirm){drill.confirm=false;drill.miss++;drill.q.push({k:drill.q[drill.n].k,rev:!drill.q[drill.n].rev});reveal('Okay, not that. '+drill.q[drill.n].k);drill.open=true;drill.graded=true;return}drill=null;render();return}
+  if(L[i].t==='ch'&&L[i].r){reveal('Recap: '+L[i].r);return}if(i>0){i--;render()}}
+function again(){if(drill)return drillShow();if(againAt===i)againN++;else{againAt=i;againN=1}render();if(againN>=2){if(L[i].s)reveal('Broken down: '+L[i].s);else note('Heard twice. Try "Example" or "Skip to question" instead of repeating.')}}
 function extra(k,label){const it=L[i];const t=it[k];
   if(!t){note('This line has no '+label+' saved. Lessons made with the lesson prompt include one.',true);return}
   reveal((k==='s'?'Broken down: ':'Example: ')+t)}
@@ -225,35 +270,55 @@ function wild(){const c=catOf(L[i]);if(c&&c.wild){reveal('Crazy version: '+c.wil
 function compare(){const it=L[i];const c=catOf(it);if(!it.set||!c){note('Nothing to compare here. This works inside a look-alike set.',true);return}
   const p=(it.set.pairs||[]).find(p=>p.a===c.label||p.b===c.label);if(!p){note('No contrast saved for '+c.label+'.',true);return}
   reveal(p.a+' versus '+p.b+': '+p.contrast.join(' '))}
-function idk(){const it=L[i];if(drill)return drillOkay();
+function idk(){const it=L[i];if(drill)return drillOkay();if(isQ(it)&&!shown)sg().D++;
   if(it.t==='cq'&&!shown){stats.idk++;stats.streak=0;const c=catOf(it);reveal('No problem. Here it is again: '+(c?(c.wild||c.plain||[]).join(' ')+' '+c.line:'It is '+it.a+'.')+' Now pick.');return}
   if(it.t==='q'&&!shown){stats.idk++;stats.streak=0;shown=true;$('choices').innerHTML='';grade(false);reveal('Answer: '+it.a+(it.w?' ('+it.w+')':''));$('okay').textContent='Okay';return}
   extra('s','breakdown')}
 function speed(d){rate=Math.min(1.4,Math.max(0.6,+(rate+d).toFixed(2)));try{localStorage.setItem('bassnotes-rate',String(rate))}catch(e){}note('Speaking speed: '+Math.round(rate*100)+'%.',true)}
-function where(){note(chName(chapterOf(i)[1])+'. '+pctAt(i)+' percent done.'+(stats.right+stats.wrong?' Questions: '+stats.right+' right, '+stats.wrong+' missed.':''),true)}
+function where(){const left=chapters.filter(c=>c[0]>i).length;note((mode==='learn'?chName(chapterOf(i)[1])+'. ':'')+pctAt(i)+' percent done. '+(mode==='learn'&&chapters.length?left+' chapters after this one. ':'')+'About '+minsLeft()+' minutes left at your pace.'+(stats.right+stats.wrong?' Questions: '+stats.right+' right, '+stats.wrong+' missed.':''),true)}
 function stop(){try{speechSynthesis.cancel()}catch(e){}if(listening)toggleMic();drill=null;note('Stopped. Your spot is saved at '+pctAt(i)+'%.')}
 // Key drill (Tiny Keys): only keys already taught, both directions, missed keys come back
-function startDrill(){const ks=[];L.forEach((it,n)=>{if(it.k&&n<=i&&it.k.includes('='))ks.push(it.k)});
-  if(!ks.length){note('No keys yet. Keys unlock after the story teaches them, so keep going first.',true);return}
+function startDrill(){const ks=[];const cut=i>=L.length-1?i:i-8;L.forEach((it,n)=>{if(it.k&&n<=cut&&it.k.includes('='))ks.push(it.k)});
+  if(!ks.length){note('No keys ready. A key is never asked right after you hear it, because echoing is not learning. Keep going and try again in a few minutes.',true);return}
   drill={q:shuffle([...new Set(ks)]).map((k,n)=>({k,rev:n%2===1})),n:0,ok:0,miss:0,open:false};drillShow()}
 function drillShow(){const d=drill.q[drill.n];const[cue,tar]=d.k.split('=').map(s=>s.trim());drill.open=false;
   $('kind').className='kind q';$('kind').textContent='Key drill '+(drill.n+1)+' of '+drill.q.length+(d.rev?' (reverse)':'');
   $('line').textContent=d.rev?'? = '+tar:cue+' = ?';$('ans').hidden=true;$('choices').innerHTML='';$('okay').textContent='Show key';say(d.rev?'What means: '+tar+'?':cue+' equals what?')}
-function drillOkay(){if(!drill.open){drill.open=true;reveal(drill.q[drill.n].k);$('okay').textContent='Okay';
+function lev(a,b){const d=[];for(let x=0;x<=a.length;x++){d[x]=[x];for(let y=1;y<=b.length;y++)d[x][y]=x?Math.min(d[x-1][y]+1,d[x][y-1]+1,d[x-1][y-1]+(a[x-1]===b[y-1]?0:1)):y}return d[a.length][b.length]}
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\b(is|a|an|the|money)\b/g,'').replace(/\s+/g,' ').trim();
+function drillHeard(t){const d=drill.q[drill.n];const side=k=>norm(k.split('=')[d.rev?0:1]);const exp=side(d.k);t=norm(t);if(!t||!exp)return false;
+  if(drill.confirm)return false;
+  if(t.includes(exp)){drill.ok++;drill.open=drill.graded=true;reveal('Yep. '+d.k);$('choices').innerHTML='';$('okay').textContent='Okay';return true}
+  const other=drill.q.map(x=>x.k).find(k=>k!==d.k&&side(k).length>3&&t.includes(side(k)));
+  if(other){drill.miss++;drill.q.push({k:d.k,rev:!d.rev});drill.open=drill.graded=true;reveal('That goes with a different key: '+other+'. This one is: '+d.k+'. Hear the difference, it comes back later.');$('okay').textContent='Okay';return true}
+  if(exp.length>4&&lev(t,exp)<=2){drill.confirm=true;reveal('Did you say "'+exp+'"? Say okay for yes, go back for no.');return true}
+  return false}
+function drillOkay(){if(drill.confirm){drill.confirm=false;drill.ok++;return drillNext()}if(drill.graded){drill.graded=false;return drillNext()}if(!drill.open){drill.open=true;reveal(drill.q[drill.n].k);$('okay').textContent='Okay';
     choices(['I had it','I missed it'],l=>{if(l==='I had it')drill.ok++;else{drill.miss++;drill.q.push({k:drill.q[drill.n].k,rev:!drill.q[drill.n].rev})}drillNext()});return}
   drillNext()}
-function drillNext(){drill.n++;if(drill.n<drill.q.length)return drillShow();const m='Key drill done: '+drill.ok+' had, '+drill.miss+' missed. Knowing a key is recall. Answering a new question is the real proof.';drill=null;render(false);note(m,true)}
+function drillNext(){drill.n++;if(drill.n<drill.q.length)return drillShow();const m='Key drill done: '+drill.ok+' had, '+drill.miss+' missed. This is same-session recall, not proof you will have it tomorrow. Answering a new question later is the real test.';drill=null;render(false);note(m,true)}
 $('okay').onclick=okay;$('back').onclick=back;$('again').onclick=again;$('where').onclick=where;$('stop').onclick=stop;
 $('slower').onclick=()=>extra('s','breakdown');$('example').onclick=()=>extra('e','example');$('wild').onclick=wild;$('compare').onclick=compare;
+function skip(){if(drill||mode!=='learn')return note('Skip works in Learn mode.');let j=i+1;while(j<L.length&&!isQ(L[j]))j++;if(j>=L.length)return note('No question ahead to skip to.',true);
+  if(isQ(L[i])&&!shown)return note('Answer this one first.',true);skipFrom=i;i=j;render();note('Skipped ahead. Get it right and that part counts as done. Miss it and I play what you skipped.')}
+function who(){const c=lessons[cur].cast;if(c)reveal(c);else note('This lesson has no character card saved.',true)}
+$('skip').onclick=skip;$('who').onclick=who;
+$('mode').onchange=e=>{mode=e.target.value;scope=null;open(cur);note(mode==='review'?'Review: questions only, missed ones first, then the ones you have not seen longest.':mode==='map'?'Map: every key in order, no questions. Good right before the exam.':'Learn: story, then the key, then a question.')};
+$('drive').onclick=()=>{drive=!drive;$('drive').setAttribute('aria-pressed',drive);$('drive').textContent='Driving mode: '+(drive?'on':'off');const sp=i;open(cur);if(mode==='learn'&&sp<L.length){i=Math.min(sp,L.length-1);render(false)}note(drive?'Driving mode: no mixed rounds, questions are announced first and never time out, and the app will not suggest switches. Turn on Read aloud and Voice commands, then put the phone down.':'Driving mode off.')};
+$('export').onclick=()=>{const log=JSON.stringify({lesson:cur,when:new Date().toISOString(),session:stats,signals:sig,pace:+paceM().toFixed(2),history:H.q});const show=()=>{$('promptbox').value=log;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy your log from the box.'};
+  try{navigator.clipboard.writeText(log).then(()=>{$('addnote').textContent='Study log copied. No audio is ever recorded.'},show)}catch(e){show()}};
 $('idk').onclick=idk;$('drill').onclick=startDrill;$('slow').onclick=()=>speed(-0.1);$('fast').onclick=()=>speed(0.1);
-$('chapter').onchange=e=>{const v=+e.target.value;restarts[v]=(restarts[v]||0)+1;i=v;drill=null;render();if(restarts[v]>=2)note('Two restarts means switch. Don\'t repeat a third time: try the key drill or turn Question mode on.')};
-$('lesson').onchange=e=>open(e.target.value);
+$('chapter').onchange=e=>{const v=+e.target.value;restarts[v]=(restarts[v]||0)+1;i=v;drill=null;render();sg().R++;checkFit();if(restarts[v]>=2&&!suggesting)note('Two restarts means switch. Don\'t repeat a third time: try the key drill or turn Question mode on.')};
+$('lesson').onchange=e=>{scope=null;mode='learn';$('mode').value='learn';open(e.target.value)};
 $('qmode').onclick=()=>{qmode=!qmode;$('qmode').setAttribute('aria-pressed',qmode);$('qmode').textContent='Question mode: '+(qmode?'on':'off');const ch=chapterOf(i)[1];open(cur,false);const c=chapters.find(c=>c[1]===ch);if(c){i=c[0];render(false)}note(qmode?'Question mode: look-alike sets are taught one at a time with crazy examples and a question right after.':'Okay mode: plain lines only. Look-alike sets are harder to keep apart this way.')};
 $('voice').onclick=()=>{speak=!speak;
   if(speak&&!('speechSynthesis'in window)){speak=false;note('This browser cannot read aloud. Use the buttons.')}
   $('voice').setAttribute('aria-pressed',speak);$('voice').textContent='Read aloud: '+(speak?'on':'off');
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
 function heard(t){const it=L[i];
+  if(drill&&!drill.open&&!/^(okay|ok|go back|back|stop|again)$/.test(t.trim())&&drillHeard(t))return;
+  if(suggesting){if(/\byes\b/.test(t)){const b=$('choices').children[0];if(b)b.onclick();return}if(/\bno\b/.test(t)){const b=$('choices').children[1];if(b)b.onclick();return}}
+  if(/skip/.test(t))return skip();if(/who/.test(t)&&!/which/.test(t))return who();
   if(!drill&&!shown&&it.t==='cq'){for(const c of it.set.cats)if([c.label].concat(c.accept||[]).some(a=>t.includes(a.toLowerCase())))return answer(c.label)}
   if(!drill&&!shown&&it.t==='q'&&it.o){const m=t.match(/\b([abcd])\b/);if(m&&it.o['abcd'.indexOf(m[1])])return answerOpt(it.o['abcd'.indexOf(m[1])])}
   if(/don'?t know/.test(t))idk();else if(/exaggerate|crazier|crazy/.test(t))wild();else if(/compare|difference/.test(t))compare();
@@ -288,15 +353,16 @@ function parseLesson(raw){
     if(it.t==='q'){if(typeof it.a!=='string')continue;if(it.o&&(!Array.isArray(it.o)||!it.o.includes(it.a)))delete it.o}
     out.push(it)}
   if(!out.some(it=>it.t==='p'||it.t==='set'))throw new Error('The lesson has no teaching lines. Ask your AI to follow the prompt format exactly.');
-  return{title:String(o.title||'My lesson').slice(0,60),items:out}}
+  return{title:String(o.title||'My lesson').slice(0,60),items:out,cast:typeof o.cast==='string'?o.cast.slice(0,700):''}}
 $('load').onclick=()=>{try{const les=parseLesson($('paste').value);let n=les.title;if(n===BUILTIN.title||n===DEMO.title)n+=' (mine)';
-  lessons[n]={items:les.items};store();$('paste').value='';open(n,false);
+  lessons[n]={items:les.items,cast:les.cast};store();$('paste').value='';open(n,false);
   $('addnote').textContent='Loaded "'+n+'": '+L.filter(x=>x.t==='p').length+' lines, '+L.filter(x=>x.t==='q'||x.t==='cq').length+' questions, '+les.items.filter(x=>x.t==='set').length+' look-alike sets.'}
   catch(e){$('addnote').textContent=e.message}};
 $('remove').onclick=()=>{if(cur===BUILTIN.title||cur===DEMO.title){$('addnote').textContent='Built-in lessons stay. Pick one of your own lessons to remove it.';return}
   const n=cur;delete lessons[n];store();try{localStorage.removeItem('bassnotes-spot-'+n)}catch(e){}open(BUILTIN.title);$('addnote').textContent='Removed "'+n+'".'};
 document.addEventListener('keydown',e=>{if(['SELECT','TEXTAREA','BUTTON','SUMMARY'].includes(e.target.tagName))return;if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();okay()}else if(e.key==='ArrowLeft')back()});
 BUILTIN.items.forEach(it=>{if(it.t==='p'&&/ = /.test(it.x)&&it.x.length<60)it.k=it.x.replace(/\.$/,'')});
+BUILTIN.cast='Ana and Luis Delgado are a couple, and you are their financial coach. Ana wants a trip to see her 84 year old grandmother. Luis wants to save for a house. Ana avoids looking at money. Luis saves quietly and has 22,000 dollars she does not know about.';DEMO.cast='Jake throws money away. Grandma hides it in her mattress. Tyler thinks a million dollars fixes everything. Brandon leases a Lamborghini to look rich.';
 lessons[BUILTIN.title]=BUILTIN;lessons[DEMO.title]=DEMO;
 try{const o=JSON.parse(localStorage.getItem('bassnotes-lessons')||'{}');for(const k in o)if(o[k]&&Array.isArray(o[k].items))lessons[k]=o[k]}catch(e){}
 let first=BUILTIN.title;try{const l=localStorage.getItem('bassnotes-last');if(l&&lessons[l])first=l}catch(e){}
