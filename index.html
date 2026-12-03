@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bass Notes</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bass Notes">
+<meta name="theme-color" content="#0f6b57">
+<link rel="apple-touch-icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one-screen study player. Header, lesson picker, big current line, progress, one huge Okay button, command grid, then "add a lesson". */
+:root{--bg:#eef3f1;--panel:#ffffff;--ink:#10241f;--muted:#5b6f69;--accent:#0f6b57;--accent-ink:#ffffff;--line:#cfdbd6;--gold:#b7791f;
+--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1715;--panel:#13231f;--ink:#e6f0ec;--muted:#93a9a2;--accent:#3fc7a4;--accent-ink:#06211b;--line:#24403a;--gold:#e0b25c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1715;--panel:#13231f;--ink:#e6f0ec;--muted:#93a9a2;--accent:#3fc7a4;--accent-ink:#06211b;--line:#24403a;--gold:#e0b25c;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{max-width:640px;margin:0 auto;padding:16px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;gap:12px}
+header h1{font-family:var(--display);font-size:26px;margin:0;line-height:1}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.logo{width:64px;height:40px;flex:none}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar{display:flex;align-items:center;gap:10px}
+.track{flex:1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--accent);width:0;transition:width .3s}
+.pct{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;box-sizing:border-box}
+textarea{min-height:110px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 20px;display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:190px}
+.kind{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.kind.q{color:var(--gold)}
+.line{font-family:var(--display);font-size:clamp(24px,5.2vw,34px);line-height:1.2;text-wrap:balance;margin:0}
+.ans{margin:0;font-size:19px;border-left:4px solid var(--accent);padding-left:12px}
+.okay{background:var(--accent);color:var(--accent-ink);border:0;border-radius:16px;font-family:var(--display);font-weight:700;font-size:30px;padding:22px}
+.okay:active{transform:translateY(1px)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row button,.toggles button,.small{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 6px;font-size:15px}
+.toggles{display:flex;gap:8px;flex-wrap:wrap}
+.toggles button{padding:12px}
+.toggles button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.note{color:var(--muted);font-size:14px;margin:0}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{font-family:var(--display);font-weight:700;cursor:pointer}
+details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.small{padding:10px 14px}
+@media (max-width:400px){.row{grid-template-columns:repeat(2,1fr)}.pick{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<svg class="logo" viewBox="0 0 128 80" role="img" aria-label="Bass Notes logo: a fish whose tail is a sound wave">
+<path d="M52 40c10-20 34-26 54-14 6 4 12 9 16 14-4 5-10 10-16 14-20 12-44 6-54-14z" fill="var(--accent)"/>
+<circle cx="104" cy="35" r="4" fill="var(--bg)"/>
+<path d="M70 22l12-10 6 12z" fill="var(--accent)"/>
+<g stroke="var(--accent)" stroke-width="6" stroke-linecap="round"><path d="M44 28v24"/><path d="M32 18v44"/><path d="M20 30v20"/><path d="M8 36v8"/></g>
+</svg>
+<div><h1>Bass Notes</h1><p>Study by ear. Say okay to keep going.</p></div>
+</header>
+
+<div class="pick">
+<select id="lesson" aria-label="Pick a lesson"></select>
+<select id="chapter" aria-label="Jump to a chapter"></select>
+</div>
+
+<div class="bar"><div class="track"><div class="fill" id="fill"></div></div><div class="pct" id="pct">0%</div></div>
+
+<section class="card" aria-live="polite">
+<div class="kind" id="kind">Line</div>
+<p class="line" id="line"></p>
+<p class="ans" id="ans" hidden></p>
+</section>
+
+<button class="okay" id="okay">Okay</button>
+<div class="row">
+<button id="again">Again</button><button id="slower">Slower</button><button id="example">Example</button>
+<button id="back">Back</button><button id="where">Where am I</button><button id="stop">Stop</button>
+</div>
+<div class="toggles">
+<button id="voice" aria-pressed="false">Read aloud: off</button>
+<button id="mic" aria-pressed="false">Voice commands: off</button>
+</div>
+<p class="note" id="note">Your spot saves on this device.</p>
+
+<details id="add">
+<summary>Add your own lesson</summary>
+<ol>
+<li>Copy the lesson prompt. <button class="small" id="copy">Copy prompt</button></li>
+<li>Paste it into your own AI (Claude, ChatGPT or Gemini) and put your class notes where it says.</li>
+<li>Paste what the AI gives back here, then load it.
+<textarea id="paste" aria-label="Paste the lesson file here" placeholder='{"title":"...","items":[...]}'></textarea>
+<button class="small" id="load">Load lesson</button> <button class="small" id="remove">Remove this lesson</button></li>
+</ol>
+<textarea id="promptbox" aria-label="Lesson prompt" hidden readonly></textarea>
+<p class="note" id="addnote"></p>
+</details>
+</div>
+<script>
+const BUILTIN={title:'CS 355 final: Ana and Luis',base:45,items:[{"t": "ch", "x": "Vision"}, {"t": "p", "x": "Goal-based coaching fixes a problem step by step."}, {"t": "p", "x": "Vision-based coaching starts with their ideal self."}, {"t": "p", "x": "You ask who they want to be."}, {"t": "p", "x": "And what they want to do."}, {"t": "p", "x": "Personal vision = who + what."}, {"t": "q", "x": "In vision-based coaching, a personal vision is:", "a": "who we want to be + what we want to do."}, {"t": "m", "x": 50}, {"t": "ch", "x": "Chunk 6: Powerful Questions, Values and Empathy"}, {"t": "p", "x": "You want Ana to open up about the trip."}, {"t": "p", "x": "\"Why do you spend your overtime?\" starts with why."}, {"t": "p", "x": "Why = defensive."}, {"t": "p", "x": "\"Could you take a shorter trip?\" pushes an answer."}, {"t": "p", "x": "Could or should = leading."}, {"t": "p", "x": "\"Is the trip more important than the house?\" gives two options."}, {"t": "p", "x": "This or that = forced choice."}, {"t": "p", "x": "\"What does this trip mean to you?\" starts with What."}, {"t": "p", "x": "It's open, and it's about her values."}, {"t": "p", "x": "What or How = powerful question."}, {"t": "q", "x": "Which is the best powerful question to ask Ana in Awareness?", "a": "\"What does this trip to see your grandmother mean to you?\""}, {"t": "p", "x": "Ana's grandma is 84."}, {"t": "p", "x": "Family matters most to Ana."}, {"t": "p", "x": "Values guide decisions."}, {"t": "p", "x": "A goal tied to a value has purpose."}, {"t": "p", "x": "Goal + value = purpose."}, {"t": "p", "x": "Ana saves for the trip because she loves her family."}, {"t": "p", "x": "Doing it for yourself = intrinsic."}, {"t": "p", "x": "Doing it for a reward or praise = extrinsic."}, {"t": "p", "x": "Extrinsic fix = link a value."}, {"t": "q", "x": "A client saves for travel because she loves adventure. What motivation is this?", "a": "intrinsic."}, {"t": "p", "x": "Ana says the card balance stresses her out."}, {"t": "p", "x": "\"It sounds really stressful\" = their view."}, {"t": "p", "x": "Their view = empathy."}, {"t": "p", "x": "\"At least you have a credit card\" = your view."}, {"t": "p", "x": "Your view = sympathy."}, {"t": "q", "x": "\"My car broke down and I had to use my credit card.\" Which response shows empathy?", "a": "\"That's a big surprise. It sounds really stressful.\""}, {"t": "m", "x": 60}, {"t": "ch", "x": "Chunk 7: Advice, Alliance and Action"}, {"t": "p", "x": "Ana asks, \"Should I open a balance transfer card?\""}, {"t": "p", "x": "You don't say yes or no."}, {"t": "p", "x": "First you ask what she knows."}, {"t": "p", "x": "Then you tell her a little."}, {"t": "p", "x": "Then you ask what she thinks."}, {"t": "p", "x": "That's Ask-Tell-Ask."}, {"t": "q", "x": "Which reply to Ana follows Ask-Tell-Ask?", "a": "\"I can share how those cards usually work. First, what do you already know about them?\""}, {"t": "p", "x": "Naming a specific product = advice."}, {"t": "p", "x": "Explaining what APR means = education."}, {"t": "p", "x": "Education is not advice."}, {"t": "p", "x": "Pointing to a free workshop = referral."}, {"t": "p", "x": "Referral is not advice."}, {"t": "p", "x": "In a crisis, advice is okay."}, {"t": "q", "x": "Which is advice? (Free library workshop / \"Open an account at this bank, I use them\" / \"APR is the yearly cost of borrowing\" / \"Some people use apps, some use spreadsheets\")", "a": "\"Open an account at this bank.\""}, {"t": "p", "x": "In the first session, Luis talks the most."}, {"t": "p", "x": "Ana barely speaks."}, {"t": "p", "x": "The Alliance stage sets the rules."}, {"t": "p", "x": "Each partner gets an equal voice."}, {"t": "p", "x": "You invite Ana to share."}, {"t": "q", "x": "Luis does most of the talking. What's the best step during Alliance?", "a": "agree on how the session runs so each partner gets an equal voice, and invite Ana to share."}, {"t": "p", "x": "Luis says, \"I'll just give Ana a set amount each week.\""}, {"t": "p", "x": "A set amount each week = allowance."}, {"t": "p", "x": "Allowance = red flag."}, {"t": "p", "x": "It can mean financial control."}, {"t": "p", "x": "You stay neutral and explore both sides."}, {"t": "q", "x": "What should the coach notice about Luis's \"set amount\" idea?", "a": "an allowance can be a red flag for financial control; stay neutral and explore both perspectives."}, {"t": "p", "x": "In Action, the client picks the steps."}, {"t": "p", "x": "\"What gets in the way?\" finds obstacles."}, {"t": "p", "x": "\"What do you need?\" finds support."}, {"t": "p", "x": "Next session, Ana didn't do her step."}, {"t": "p", "x": "No action = hold the agenda."}, {"t": "p", "x": "You also get to the point, which is bottom-lining."}, {"t": "p", "x": "If she did it, you celebrate."}, {"t": "q", "x": "A client didn't take any action steps. Which response fits?", "a": "hold the client's agenda and use bottom-lining."}, {"t": "m", "x": 70}, {"t": "ch", "x": "Chunk 8: Change Models"}, {"t": "p", "x": "Ana says, \"I should look at my statements.\""}, {"t": "p", "x": "\"But I don't know where to start.\""}, {"t": "p", "x": "\"Should, but\" = contemplation."}, {"t": "p", "x": "Contemplation is one stage of TTM."}, {"t": "p", "x": "TTM stages: pre, con, prep, action, maintenance."}, {"t": "p", "x": "Pre = no desire to change."}, {"t": "p", "x": "Con = should, but."}, {"t": "p", "x": "Prep = small steps."}, {"t": "p", "x": "Action = working on it."}, {"t": "p", "x": "Maintenance = keeping it going."}, {"t": "q", "x": "Ana says, \"I should finally look at my statements. I just don't know where to start.\" Which TTM stage?", "a": "contemplation."}, {"t": "p", "x": "Luis says, \"We could save $800 a month.\""}, {"t": "p", "x": "\"Could\" means he's able."}, {"t": "p", "x": "Can or could = ability."}, {"t": "p", "x": "Ability is one part of DARN."}, {"t": "p", "x": "DARN: desire, ability, reason, need."}, {"t": "p", "x": "Want or wish = desire."}, {"t": "p", "x": "If, then = reason."}, {"t": "p", "x": "Have to = need."}, {"t": "q", "x": "\"I know we could save $800 a month if we tried.\" Which DARN change talk is this?", "a": "ability."}, {"t": "p", "x": "Then Luis says, \"But we've always been fine.\""}, {"t": "p", "x": "That's talk for staying the same."}, {"t": "p", "x": "Staying the same = sustain talk."}, {"t": "p", "x": "Change talk + sustain talk = ambivalence."}, {"t": "p", "x": "Both say, \"I want us on the same team.\""}, {"t": "p", "x": "Wanting to belong = relatedness."}, {"t": "p", "x": "SDT has three needs."}, {"t": "p", "x": "Choice = autonomy."}, {"t": "p", "x": "Mastery = competence."}, {"t": "p", "x": "Belonging = relatedness."}, {"t": "p", "x": "SCARF adds status, certainty and fairness."}, {"t": "m", "x": 80}, {"t": "ch", "x": "Chunk 9: Biases, Behavioral Finance and Resources"}, {"t": "p", "x": "Ana gets overtime pay."}, {"t": "p", "x": "She calls it \"bonus money.\""}, {"t": "p", "x": "She says it \"doesn't count.\""}, {"t": "p", "x": "But a dollar is a dollar."}, {"t": "p", "x": "Treating money differently by where it came from = mental accounting."}, {"t": "q", "x": "Ana calls her overtime \"bonus money\" that \"doesn't count.\" Which bias?", "a": "mental accounting."}, {"t": "p", "x": "Luis's $22,000 has sat in one account for 8 years."}, {"t": "p", "x": "It barely earns interest."}, {"t": "p", "x": "Not changing when change would help = status quo bias."}, {"t": "q", "x": "Luis kept savings in the same low-interest account for eight years. Which bias?", "a": "status quo bias."}, {"t": "p", "x": "Your brain has two systems."}, {"t": "p", "x": "System 1 is fast and biased."}, {"t": "p", "x": "System 2 is slow and logical."}, {"t": "p", "x": "Kahneman named the two systems."}, {"t": "q", "x": "Which describes System 1?", "a": "fast, instinctive, more likely to be biased."}, {"t": "p", "x": "Losing $100 hurts more than gaining $100 feels good."}, {"t": "p", "x": "About 2 to 2.5 times more."}, {"t": "q", "x": "How does a loss feel compared with an equal gain?", "a": "about 2 to 2.5 times more intense."}, {"t": "p", "x": "Luis's friend keeps his savings in his own company's stock."}, {"t": "p", "x": "\"I know the company.\""}, {"t": "p", "x": "Sticking with what feels close = familiarity bias."}, {"t": "q", "x": "A client keeps most investments in his employer because he \"knows the company.\" Which bias?", "a": "familiarity bias."}, {"t": "p", "x": "A job offers Ana $52,000."}, {"t": "p", "x": "She only asks for a little more."}, {"t": "p", "x": "Getting stuck on the first number = anchoring."}, {"t": "p", "x": "Quick list: herding = following the crowd."}, {"t": "p", "x": "Recency = \"it's still rising.\""}, {"t": "p", "x": "Sunk cost = \"I already paid.\""}, {"t": "p", "x": "Overconfidence = too sure."}, {"t": "p", "x": "Luis wants auto deposits into savings."}, {"t": "p", "x": "Auto deposit = commit ahead."}, {"t": "p", "x": "Making spending harder = hassle factor."}, {"t": "p", "x": "Ana values family but spends on stuff."}, {"t": "p", "x": "Values vs actions = dissonance."}, {"t": "p", "x": "Dissonance fix = both/and."}, {"t": "p", "x": "Ana and her coworker earn the same pay."}, {"t": "p", "x": "Their lives still look very different."}, {"t": "p", "x": "SES = education, job, wealth and background."}, {"t": "p", "x": "SES is more than income."}, {"t": "q", "x": "Why is SES more than income?", "a": "two people with the same salary can have very different financial lives because of education, occupation, wealth and background."}, {"t": "p", "x": "To check a resource, look at credibility, cost and conflicts."}, {"t": "m", "x": 90}, {"t": "ch", "x": "Chunk 10: Bubbles, Careers and AFC"}, {"t": "p", "x": "Ana's coworker says a coin \"only goes up.\""}, {"t": "p", "x": "The price is way above what it's worth."}, {"t": "p", "x": "Price over value = bubble."}, {"t": "p", "x": "Bubbles grow on FOMO."}, {"t": "p", "x": "Bubble phases: displacement, boom, euphoria, profit-taking, panic."}, {"t": "p", "x": "Displacement = a new idea."}, {"t": "p", "x": "Euphoria = \"this time is different.\""}, {"t": "p", "x": "Panic = everyone rushes out."}, {"t": "p", "x": "Famous bubbles: Dutch tulips in the 1600s and dot-com."}, {"t": "p", "x": "Bubble fever fix = back to their goals."}, {"t": "p", "x": "You're a coach, and coaching has 4 sectors."}, {"t": "p", "x": "A HUD counselor = direct."}, {"t": "p", "x": "A paraplanner = advisory."}, {"t": "p", "x": "HR benefits = institutional."}, {"t": "p", "x": "VITA tax help = community."}, {"t": "p", "x": "NACE lists 8 career skills."}, {"t": "p", "x": "The AFC is a coaching credential."}, {"t": "p", "x": "AFC has 4 E's."}, {"t": "p", "x": "Education, exam, experience, ethics."}, {"t": "p", "x": "Experience = 1,000 hours."}, {"t": "p", "x": "You have 3 years to finish."}, {"t": "p", "x": "Keep it with 30 CEUs every 2 years."}, {"t": "p", "x": "Your last session with Ana and Luis is ending."}, {"t": "p", "x": "Signal the close early."}, {"t": "p", "x": "Summarize, thank them, ask for feedback."}, {"t": "p", "x": "No new advice at the end."}, {"t": "m", "x": 100}]};
+const PROMPT=`You are making a Bass Notes lesson. Bass Notes reads a lesson out loud one short line at a time and waits for the learner to say "okay".
+
+Use ONLY the notes at the bottom. If the notes do not cover something, leave it out. Do not guess.
+
+Rules:
+1. Every teaching line is one idea, 12 words or fewer, in plain literal words. No metaphors or themes unless the notes use them.
+2. When the material allows, tell it as one connected story so each line builds on the last.
+3. After every 4 to 8 lines add one practice question that an earlier line in this lesson answers. Write it like a real exam question.
+4. Split the lesson into chapters of about 15 minutes.
+5. For every teaching line also write "s" (the same idea in simpler words) and "e" (one concrete example).
+
+Return ONLY valid JSON, nothing before or after it, in exactly this shape:
+{"title":"<lesson name>","items":[
+{"t":"ch","x":"<chapter name>"},
+{"t":"p","x":"<teaching line>","s":"<simpler>","e":"<example>"},
+{"t":"q","x":"<question>","a":"<correct answer>","w":"<one-line reason>"}
+]}
+
+MY NOTES:
+<paste your notes here>`;
+const $=id=>document.getElementById(id);
+let talking=false,t1=null,t2=null;let lessons={},cur='',L=[],base=0,marks=[],chapters=[],i=0,shown=false,speak=false,rec=null,listening=false;
+function store(){try{const o={};for(const k in lessons)if(k!==BUILTIN.title)o[k]=lessons[k];localStorage.setItem('bassnotes-lessons',JSON.stringify(o))}catch(e){}}
+function pctAt(n){if(!marks.length)return L.length>1?Math.round(100*n/(L.length-1)):100;
+  let pn=-1,pv=base;for(const[mn,mv]of marks){if(n<=mn)return Math.round(pv+(mv-pv)*(n-pn)/(mn-pn));pn=mn;pv=mv}return 100}
+function chapterOf(n){let c=chapters[0]||[0,'Lesson'];for(const ch of chapters)if(ch[0]<=n)c=ch;return c}
+function chName(x){return x==='Vision'?'Chunk 5: Vision':x}
+function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m')return "You're at "+it.x+" percent.";return it.x}
+function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=0.95;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet()};speechSynthesis.speak(u)}catch(e){}}
+function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();$('note').textContent='Paused after 10 quiet minutes. Your spot is saved.'},600000)}
+function open(name,keepSpot=true){
+  cur=name;const les=lessons[name];L=les.items;base=les.base||0;
+  marks=[];chapters=[];L.forEach((it,n)=>{if(it.t==='m')marks.push([n,it.x]);if(it.t==='ch')chapters.push([n,it.x])});
+  $('lesson').innerHTML='';for(const k in lessons){const o=document.createElement('option');o.value=k;o.textContent=k;$('lesson').appendChild(o)}$('lesson').value=name;
+  $('chapter').innerHTML='';chapters.forEach(([n,x])=>{const o=document.createElement('option');o.value=n;o.textContent=chName(x);$('chapter').appendChild(o)});
+  i=0;if(name===BUILTIN.title){const s=chapters.find(c=>c[1].startsWith('Chunk 7'));if(s)i=s[0]}
+  if(keepSpot){try{const s=localStorage.getItem('bassnotes-spot-'+name);if(s!==null&&+s<L.length)i=+s}catch(e){}}
+  try{localStorage.setItem('bassnotes-last',name)}catch(e){}
+  render(false)}
+function render(talk=true){
+  const it=L[i];shown=false;$('ans').hidden=true;
+  $('kind').className='kind'+(it.t==='q'?' q':'');
+  $('kind').textContent=it.t==='q'?'Practice question':it.t==='ch'?'New chapter':it.t==='m'?'Checkpoint':'Line';
+  $('line').textContent=textFor(it);
+  $('okay').textContent=it.t==='q'?'Show answer':'Okay';
+  const p=pctAt(i);$('fill').style.width=p+'%';$('pct').textContent=p+'%';
+  if(chapters.length)$('chapter').value=chapterOf(i)[0];
+  try{localStorage.setItem('bassnotes-spot-'+cur,String(i))}catch(e){}
+  quiet();if(talk)say(textFor(it)+(it.t==='q'?' Say okay when you have your answer.':''))}
+function okay(){
+  const it=L[i];
+  if(it.t==='q'&&!shown){shown=true;const a='Answer: '+it.a+(it.w?' ('+it.w+')':'');$('ans').textContent=a;$('ans').hidden=false;$('okay').textContent='Okay';say(a);return}
+  if(i<L.length-1){i++;render()}else{$('line').textContent='You hit 100%. You covered the whole lesson.';say('You hit one hundred percent.')}}
+function back(){if(i>0){i--;render()}}
+function again(){render()}
+function extra(k,label){const it=L[i];const t=it[k];
+  if(!t){const m='This line has no '+label+' saved. Lessons made with the lesson prompt include one.';$('note').textContent=m;say(m);return}
+  $('ans').textContent=(k==='s'?'Simpler: ':'Example: ')+t;$('ans').hidden=false;say(t)}
+function where(){const m=chName(chapterOf(i)[1])+'. '+pctAt(i)+' percent done.';$('note').textContent=m;say(m)}
+function stop(){try{speechSynthesis.cancel()}catch(e){}if(listening)toggleMic();$('note').textContent='Stopped. Your spot is saved at '+pctAt(i)+'%.'}
+$('okay').onclick=okay;$('back').onclick=back;$('again').onclick=again;$('where').onclick=where;$('stop').onclick=stop;
+$('slower').onclick=()=>extra('s','simpler version');$('example').onclick=()=>extra('e','example');
+$('chapter').onchange=e=>{i=+e.target.value;render()};
+$('lesson').onchange=e=>open(e.target.value);
+$('voice').onclick=()=>{speak=!speak;
+  if(speak&&!('speechSynthesis'in window)){speak=false;$('note').textContent='This browser cannot read aloud. Use the buttons.'}
+  $('voice').setAttribute('aria-pressed',speak);$('voice').textContent='Read aloud: '+(speak?'on':'off');
+  if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
+function toggleMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$('note').textContent='Voice commands are not available in this browser. Use the buttons.';return}
+  if(listening){listening=false;try{rec.stop()}catch(e){}}
+  else{try{rec=new SR();rec.continuous=true;rec.interimResults=false;
+    rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase();if(talking&&!/stop/.test(t))return;quiet();
+      if(/\b(okay|ok|next|got it)\b/.test(t))okay();else if(/again|repeat/.test(t))again();else if(/slower|simpler/.test(t))extra('s','simpler version');else if(/example/.test(t))extra('e','example');else if(/back/.test(t))back();else if(/where/.test(t))where();else if(/stop/.test(t))stop()};
+    rec.onerror=()=>{listening=false;upd();$('note').textContent='Voice commands were blocked here. Open the downloaded file in Chrome to use your voice, or use the buttons.'};
+    rec.onend=()=>{if(listening){try{rec.start()}catch(e){}}};
+    rec.start();listening=true}catch(e){listening=false;$('note').textContent='Voice commands could not start. Use the buttons.'}}
+  upd()}
+function upd(){$('mic').setAttribute('aria-pressed',listening);$('mic').textContent='Voice commands: '+(listening?'on':'off')}
+$('mic').onclick=toggleMic;
+$('copy').onclick=()=>{const show=()=>{$('promptbox').value=PROMPT;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy the prompt from the box.'};
+  try{navigator.clipboard.writeText(PROMPT).then(()=>{$('addnote').textContent='Prompt copied. Paste it into your AI.'},show)}catch(e){show()}};
+function parseLesson(raw){
+  let t=raw.trim().replace(/^```[a-z]*\s*/i,'').replace(/```\s*$/,'');
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<0)throw new Error('That does not look like a lesson file. It should start with { and end with }.');
+  let o;try{o=JSON.parse(t.slice(a,b+1))}catch(e){throw new Error('The lesson file is cut off or broken. Ask your AI to send the full JSON again.')}
+  const items=Array.isArray(o)?o:o.items;if(!Array.isArray(items)||!items.length)throw new Error('The lesson has no lines in it.');
+  const out=[];for(const it of items){if(!it||typeof it.x!=='string'||!'ch p q m'.split(' ').includes(it.t))continue;
+    if(it.t==='q'&&typeof it.a!=='string')continue;out.push(it)}
+  if(!out.some(it=>it.t==='p'))throw new Error('The lesson has no teaching lines. Ask your AI to follow the prompt format exactly.');
+  return{title:String(o.title||'My lesson').slice(0,60),items:out}}
+$('load').onclick=()=>{try{const les=parseLesson($('paste').value);let n=les.title;if(n===BUILTIN.title)n+=' (mine)';
+  lessons[n]={items:les.items};store();$('paste').value='';open(n,false);
+  const q=les.items.filter(x=>x.t==='q').length;$('addnote').textContent='Loaded "'+n+'": '+les.items.filter(x=>x.t==='p').length+' lines, '+q+' questions.'}
+  catch(e){$('addnote').textContent=e.message}};
+$('remove').onclick=()=>{if(cur===BUILTIN.title){$('addnote').textContent='The built-in lesson stays. Pick one of your own lessons to remove it.';return}
+  const n=cur;delete lessons[n];store();try{localStorage.removeItem('bassnotes-spot-'+n)}catch(e){}open(BUILTIN.title);$('addnote').textContent='Removed "'+n+'".'};
+document.addEventListener('keydown',e=>{if(['SELECT','TEXTAREA','BUTTON','SUMMARY'].includes(e.target.tagName))return;if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();okay()}else if(e.key==='ArrowLeft')back()});
+lessons[BUILTIN.title]=BUILTIN;
+try{const o=JSON.parse(localStorage.getItem('bassnotes-lessons')||'{}');for(const k in o)if(o[k]&&Array.isArray(o[k].items))lessons[k]=o[k]}catch(e){}
+let first=BUILTIN.title;try{const l=localStorage.getItem('bassnotes-last');if(l&&lessons[l])first=l}catch(e){}
+open(first);
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
