@@ -182,7 +182,7 @@ MORE RULES
 13. From chapter 4 on, add 1 or 2 questions about earlier chapters.
 14. Every wrong option in a question must be a term this lesson has taught.
 15. The last teaching line names anything in my notes the lesson did not teach, or says it covered everything.
-16. If my notes are too long for one reply, stop at the end of a chapter and close the JSON so the file is complete.
+16. Long notes do not fit in one reply. Write at most 2 chapters per reply, then close the JSON so the file is complete, and end. When I say \"next\", send the next 2 chapters as a new complete JSON file with the SAME title, and keep going until the notes are done.\n20. Put the JSON in one code block. Inside any text value never use the double quote character; use single quotes for anything a person says.
 17. If my notes include sample exam questions, write new questions in that style and keep the instructor's own questions word for word.
 18. Write new practice questions. Do not answer graded homework or quiz questions found in my notes.
 19. End each chapter with {"t":"m","x":<percent of the lesson done, a number>}.
@@ -435,10 +435,24 @@ function lessonCheck(items){let lines=0,long=0,run=0,maxRun=0,sum=0;const cues={
   if(maxRun>8)m+=' One stretch goes '+maxRun+' lines with no question (the rule is 8).';
   if(dup.length)m+=' These cue words are used for two keys, which causes mix-ups: '+dup.slice(0,4).join(', ')+'.';
   if(long>lines*0.2||maxRun>12)m+=' You can ask your AI to shorten the long lines and add questions.';return m}
+function repairLesson(s){
+  // 1) escape quotes that sit inside a text value (AI chat pages often strip the backslashes)
+  let r='',n=0;for(let k=0;k<s.length;k++){const c=s[k];if(c!=='"'||s[k-1]==='\\'){r+=c;continue}
+    let p=k-1;while(p>=0&&/\s/.test(s[p]))p--;let q=k+1;while(q<s.length&&/\s/.test(s[q]))q++;
+    const open=p<0||'{[,:'.includes(s[p]),close=q>=s.length||',}]:'.includes(s[q]);
+    if(open||close)r+=c;else{r+='\\"';n++}}
+  r=r.replace(/[\u201c\u201d]/g,"'");
+  try{const o=JSON.parse(r.slice(0,r.lastIndexOf('}')+1));o._fixed=n?'Fixed '+n+' quote marks.':'';return o}catch(e){}
+  // 2) the reply was cut off: keep every complete item
+  const st=r.indexOf('[',r.indexOf('"items"'));if(st<0)return null;const items=[];let depth=0,inS=false,beg=-1;
+  for(let k=st+1;k<r.length;k++){const c=r[k];if(inS){if(c==='\\')k++;else if(c==='"')inS=false;continue}
+    if(c==='"')inS=true;else if(c==='{'){if(depth===0)beg=k;depth++}else if(c==='}'){depth--;if(depth===0&&beg>=0){try{items.push(JSON.parse(r.slice(beg,k+1)))}catch(e){}beg=-1}}}
+  if(!items.length)return null;const ti=r.match(/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/),ca=r.match(/"cast"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  return{title:ti?ti[1]:'My lesson',cast:ca?ca[1]:'',items,_fixed:'The file was cut off at the end, so I kept the '+items.length+' complete parts. Ask your AI: "continue from where you stopped, same title" and load that too.'}}
 function parseLesson(raw){
   let t=raw.trim().replace(/^```[a-z]*\s*/i,'').replace(/```\s*$/,'');
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<0)throw new Error('That does not look like a lesson file. It should start with { and end with }.');
-  let o;try{o=JSON.parse(t.slice(a,b+1))}catch(e){throw new Error('The lesson file is cut off or broken. Ask your AI to send the full JSON again.')}
+  let o,fixed='';try{o=JSON.parse(t.slice(a,b+1))}catch(e){o=repairLesson(t.slice(a));if(!o)throw new Error('The lesson file is cut off or broken. Ask your AI to send the full JSON again.');fixed=o._fixed}
   const items=Array.isArray(o)?o:o.items;if(!Array.isArray(items)||!items.length)throw new Error('The lesson has no lines in it.');
   const out=[];for(const it of items){if(it&&it.t==='m'&&typeof it.x==='string'&&!isNaN(parseFloat(it.x)))it.x=parseFloat(it.x);if(it&&it.t==='m'&&typeof it.x==='number'&&it.x>=0&&it.x<=100){out.push(it);continue}if(!it||typeof it.x!=='string'||it.t==='m')continue;
     if(it.t==='set'){if(!Array.isArray(it.cats))continue;it.cats=it.cats.filter(c=>c&&typeof c.label==='string'&&typeof c.line==='string');if(it.cats.length<2)continue;
@@ -448,10 +462,12 @@ function parseLesson(raw){
     if(it.t==='q'){if(typeof it.a!=='string')continue;if(it.o&&(!Array.isArray(it.o)||!it.o.includes(it.a)))delete it.o}
     out.push(it)}
   if(!out.some(it=>it.t==='p'||it.t==='set'))throw new Error('The lesson has no teaching lines. Ask your AI to follow the prompt format exactly.');
-  return{title:String(o.title||'My lesson').slice(0,60),items:out,cast:typeof o.cast==='string'?o.cast.slice(0,700):''}}
+  return{title:String(o.title||'My lesson').slice(0,60),items:out,cast:typeof o.cast==='string'?o.cast.slice(0,700):'',fixed}}
 $('load').onclick=()=>{try{const les=parseLesson($('paste').value);let n=les.title;if(n===BUILTIN.title||n===DEMO.title||n===TUT.title)n+=' (mine)';
-  lessons[n]={items:les.items,cast:les.cast};store();$('paste').value='';open(n,false);
-  $('addnote').textContent='Loaded "'+n+'": '+L.filter(x=>x.t==='p').length+' lines, '+L.filter(x=>x.t==='q'||x.t==='cq').length+' questions, '+les.items.filter(x=>x.t==='set').length+' look-alike sets.'+lessonCheck(les.items)}
+  let added='';const old=lessons[n],fc=les.items.find(x=>x.t==='ch');
+  if(old&&fc&&!old.items.some(x=>x.t==='ch'&&x.x===fc.x)){old.items=old.items.concat(les.items);les.items=old.items;added=' Added this part to the end of the lesson you already had.'}
+  else lessons[n]={items:les.items,cast:les.cast};store();$('paste').value='';open(n,false);
+  $('addnote').textContent='Loaded "'+n+'": '+L.filter(x=>x.t==='p').length+' lines, '+L.filter(x=>x.t==='q'||x.t==='cq').length+' questions, '+les.items.filter(x=>x.t==='set').length+' look-alike sets.'+added+(les.fixed?' '+les.fixed:'')+lessonCheck(les.items)}
   catch(e){$('addnote').textContent=e.message}};
 $('remove').onclick=()=>{if(cur===BUILTIN.title||cur===DEMO.title||cur===TUT.title){$('addnote').textContent='Built-in lessons stay. Pick one of your own lessons to remove it.';return}
   const n=cur;delete lessons[n];store();try{localStorage.removeItem('bassnotes-spot-'+n)}catch(e){}open(BUILTIN.title);$('addnote').textContent='Removed "'+n+'".'};
