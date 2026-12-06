@@ -40,13 +40,16 @@ textarea{min-height:110px;font-size:14px}
 .kind.q{color:var(--gold)}
 .line{font-family:var(--display);font-size:clamp(24px,5.2vw,34px);line-height:1.2;text-wrap:balance;margin:0}
 .ans{margin:0;font-size:19px;border-left:4px solid var(--accent);padding-left:12px}
-.okay{background:var(--accent);color:var(--accent-ink);border:0;border-radius:16px;font-family:var(--display);font-weight:700;font-size:30px;padding:22px}
+.okay{background:var(--accent);color:var(--accent-ink);border:0;border-radius:22px;font-family:var(--display);font-weight:700;font-size:44px;padding:22px;min-height:26vh}
+.wbox .okay{min-height:0;font-size:28px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{background:var(--panel);border:1px solid var(--line);border-radius:18px;font-family:var(--display);font-weight:700;font-size:22px;padding:22px 8px;min-height:84px}
 .okay:active{transform:translateY(1px)}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row button,.toggles button,.small{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 6px;font-size:15px}
 .choices{display:flex;flex-wrap:wrap;gap:8px}.choices:empty{display:none}
 .status{margin:0;font-size:14px;color:var(--muted);min-height:1.4em}.status.on{color:var(--accent);font-weight:700}
-.hf{background:var(--panel);border:2px solid var(--accent);color:var(--accent);border-radius:14px;padding:14px;font-family:var(--display);font-weight:700;font-size:18px}.hf[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.hf{background:var(--panel);border:2px solid var(--accent);color:var(--accent);border-radius:14px;padding:14px 6px;font-family:var(--display);font-weight:700;font-size:16px}.hf[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .pocket{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pocket[hidden]{display:none}
 .pline{color:#3a3a3a;font-family:var(--display);font-size:20px;text-align:center;margin:0;max-width:420px}.phint{color:#2e2e2e;font-size:13px;text-align:center;margin:0}
 .phold{width:160px;height:6px;background:#161616;border-radius:3px;overflow:hidden}.pbar{height:100%;width:0;background:#3a3a3a}
@@ -89,14 +92,8 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <path d="M70 22l12-10 6 12z" fill="var(--accent)"/>
 <g stroke="var(--accent)" stroke-width="6" stroke-linecap="round"><path d="M44 28v24"/><path d="M32 18v44"/><path d="M20 30v20"/><path d="M8 36v8"/></g>
 </svg>
-<div><h1>Bass Notes</h1><p>Study by ear. Say okay to keep going.</p></div>
+<div><h1>Bass Notes</h1><p id="sub">Study by ear. Say okay to keep going.</p></div>
 </header>
-
-<div class="pick">
-<select id="lesson" aria-label="Pick a lesson"></select>
-<select id="mode" aria-label="Study mode"><option value="learn">Learn: story, key, question</option><option value="review">Review: questions only</option><option value="map">Map: keys only</option></select>
-<select id="chapter" aria-label="Jump to a chapter"></select>
-</div>
 
 <div class="bar"><div class="track"><div class="fill" id="fill"></div></div><div class="pct" id="pct">0%</div></div>
 
@@ -108,15 +105,26 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 </section>
 
 <button class="okay" id="okay">Okay</button>
-<p class="status" id="status" aria-live="polite"></p>
-<button class="hf" id="hf" aria-pressed="false">Start hands-free</button>
-<button class="hf" id="pk">Pocket mode (dark screen, locked)</button>
-<div class="row">
-<button id="again">Again</button><button id="back">Back</button><button id="slower">Break it down</button>
-<button id="example">Example</button><button id="idk">I don't know</button><button id="stop">Stop</button>
+<div class="two">
+<button class="big" id="goback">Go back</button>
+<button class="big" id="help">Help me</button>
 </div>
-<details class="more"><summary>More commands</summary>
+<div class="two">
+<button class="hf" id="hf" aria-pressed="false">Start hands-free</button>
+<button class="hf" id="pk">Pocket mode</button>
+</div>
+<p class="status" id="status" aria-live="polite"></p>
+<p class="note" id="note"></p>
+
+<details class="more"><summary>More</summary>
+<div class="pick" style="margin-top:10px">
+<select id="lesson" aria-label="Pick a lesson"></select>
+<select id="chapter" aria-label="Jump to a chapter"></select>
+<select id="mode" aria-label="Study mode"><option value="learn">Learn: story, key, question</option><option value="review">Review: questions only</option><option value="map">Map: keys only</option></select>
+</div>
 <div class="row" style="margin-top:10px">
+<button id="again">Again</button><button id="back">Back one line</button><button id="slower">Break it down</button>
+<button id="example">Example</button><button id="idk">I don't know</button><button id="stop">Stop</button>
 <button id="wild">Exaggerate it</button><button id="compare">Compare them</button><button id="skip">Skip to question</button>
 <button id="slow">Slower</button><button id="fast">Faster</button><button id="where">Where am I</button>
 <button id="who">Who's who</button><button id="drill">Key drill</button>
@@ -127,10 +135,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <button id="qmode" aria-pressed="true">Question mode: on</button>
 <button id="drive" aria-pressed="false">Driving mode: off</button>
 </div>
-</details>
-<p class="note" id="note">Your spot saves on this device.</p>
-
-<details id="add">
+<details id="add" style="margin-top:10px">
 <summary>Add your own lesson</summary>
 <ol>
 <li>Copy the lesson prompt. <button class="small" id="copy">Copy prompt</button></li>
@@ -142,6 +147,8 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 </ol>
 <textarea id="promptbox" aria-label="Lesson prompt" hidden readonly></textarea>
 <p class="note" id="addnote"></p>
+</details>
+<p class="note" style="margin-top:10px">Do not use this app during a test or quiz. Check your class rules on AI before you make a lesson from class materials.</p>
 </details>
 </div>
 <script>
@@ -164,6 +171,20 @@ LOOK-ALIKE SETS
 
 KEYS
 7. Every term line also gets "k": a tiny key "cue = 2 or 3 word target". One idea per key. Never use the same cue word for two keys.
+
+MORE RULES
+8. If the lesson needs something my notes do not cover, write one line that says so. Never fill the gap.
+9. If you are unsure a line is right, start it with "Check this one:". At most 1 line in 20.
+10. Every "it", "this", "they" or "that" must point to something in the last two lines. If not, name the thing again.
+11. Start every chapter after the first with 2 to 4 short recap lines, and also put a one-sentence recap in "r".
+12. Every chapter has at least one question with new names and a new situation.
+13. From chapter 4 on, add 1 or 2 questions about earlier chapters.
+14. Every wrong option in a question must be a term this lesson has taught.
+15. The last teaching line names anything in my notes the lesson did not teach, or says it covered everything.
+16. If my notes are too long for one reply, stop at the end of a chapter and close the JSON so the file is complete.
+17. If my notes include sample exam questions, write new questions in that style and keep the instructor's own questions word for word.
+18. Write new practice questions. Do not answer graded homework or quiz questions found in my notes.
+19. End each chapter with {"t":"m","x":<percent of the lesson done, a number>}.
 
 For every teaching line also write "s" (2 to 4 smaller steps in simpler words) and "e" (one concrete example).
 
@@ -211,7 +232,7 @@ function pctAt(n){if(!marks.length)return L.length>1?Math.round(100*n/(L.length-
   let pn=-1,pv=base;for(const[mn,mv]of marks){if(n<=mn)return Math.round(pv+(mv-pv)*(n-pn)/(mn-pn));pn=mn;pv=mv}return 100}
 function chapterOf(n){let c=chapters[0]||[0,'Lesson'];for(const ch of chapters)if(ch[0]<=n)c=ch;return c}
 function chName(x){return x}
-function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m')return "You're at "+it.x+" percent.";
+function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m'){const left=chapters.filter(c=>c[0]>i).length;return "You're at "+it.x+" percent."+(it.x>=50&&it.x<100&&left?' '+left+' chapter'+(left>1?'s':'')+' left.':'')}
   if(it.t==='q'&&it.o)return it.x+' '+it.o.map((o,n)=>'ABCD'[n]+': '+o).join('. ');return it.x}
 function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet()};speechSynthesis.speak(u)}catch(e){}}
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
@@ -250,6 +271,7 @@ function render(talk=true){
   const p=pctAt(i);$('fill').style.width=p+'%';$('pct').textContent=p+'%';
   if(chapters.length)$('chapter').value=chapterOf(i)[0];
   if(mode==='learn'&&!scope){try{localStorage.setItem('bassnotes-spot-'+cur,String(i));localStorage.setItem('bassnotes-pct-'+cur,String(p))}catch(e){}}
+  $('sub').textContent=cur+(mode!=='learn'?' ('+mode+')':'');if(!brk&&sess.active>2700){brk=true;note('You have been at it about 45 minutes. A short break helps it stick. Your spot is saved.',true)}
   setStatus();if(pocket)$('pline').textContent=$('line').textContent;
   tShown=now();H.left=tShown;if(it.k){H.k=H.k||{};if(!H.k[it.k])H.k[it.k]=tShown}saveH();suggesting=false;
   quiet();if(talk)say((drive&&isQ(it)?'Question coming. Answer when it is safe. ':'')+textFor(it)+(it.t==='cq'?' Is it '+labelsOf(it.set).join(', or ')+'?':it.t==='q'?(it.o?' Say the letter.':' Say okay when you have your answer.'):''))}
@@ -292,7 +314,7 @@ function okay(){
   if(i<L.length-1){i++;render()}else finish()}
 function finish(){const n=stats.right+stats.wrong;const bad=Object.keys(stats.pairs);
   const keys=new Set(L.filter(x=>x.k).map(x=>x.k)).size;const rev=Object.values(H.q).filter(h=>h.ok===false).length;
-  let m=mode==='review'?'Review done. ':mode==='map'?'That is every key. ':'You finished the story. '+(keys?'It covers '+keys+' keys. ':'');if(n)m+='You answered '+stats.right+' of '+n+' right this session. ';if(stats.dN)m+='Delayed recall (asked again 6 or more hours after you first saw it): '+stats.dR+' of '+stats.dN+'. ';else if(n)m+='None of that is delayed recall yet, so come back tomorrow for the real score. ';if(rev)m+=rev+' in your review list. ';if(bad.length)m+='Mixed up: '+bad.join('; ')+'. ';
+  let m=mode==='review'?'Review done. ':mode==='map'?'That is every key. ':'You finished the story. '+(keys?'It covers '+keys+' keys. ':'');if(n)m+='You answered '+stats.right+' of '+n+' right this session. ';if(stats.dN)m+='Delayed recall (asked again 6 or more hours after you first saw it): '+stats.dR+' of '+stats.dN+'. ';else if(n)m+='None of that is delayed recall yet, so come back tomorrow for the real score. ';if(rev)m+=rev+' in your review list. ';if(n&&stats.wrong)m+='Empty okays: you said okay to the lines behind '+stats.wrong+' question'+(stats.wrong>1?'s':'')+' and still missed '+(stats.wrong>1?'them':'it')+' ('+Math.round(100*stats.wrong/n)+'%). ';if(bad.length)m+='Mixed up: '+bad.join('; ')+'. ';
   m+='Okay means go on, not "I know it". Try the key drill, or answer new questions tomorrow.';$('line').textContent=m;$('choices').innerHTML='';$('ans').hidden=true;say(m)}
 function back(){if(drill){if(drill.confirm){drill.confirm=false;drill.miss++;drill.q.push({k:drill.q[drill.n].k,rev:!drill.q[drill.n].rev});reveal('Okay, not that. '+drill.q[drill.n].k);drill.open=true;drill.graded=true;return}drill=null;render();return}
   if(L[i].t==='ch'&&L[i].r){reveal('Recap: '+L[i].r);return}if(i>0){i--;render()}}
@@ -339,16 +361,16 @@ function skip(){if(drill||mode!=='learn')return note('Skip works in Learn mode.'
 function who(){const c=lessons[cur].cast;if(c)reveal(c);else note('This lesson has no character card saved.',true)}
 let hfOn=false,wake=null;
 function setStatus(){const it=L[i]||{};const el=$('status');const on=listening;el.className='status'+(on?' on':'');
-  const opts=drill?'"okay", "go back", or say the answer':it.t==='cq'&&!shown?labelsOf(it.set).map(l=>'"'+l+'"').join(', ')+', or "I don\'t know"':it.t==='q'&&it.o&&!shown?'"A", "B", "C", "D", or "I don\'t know"':'"okay", "again", "break it down", "back", "stop"';
+  const opts=drill?'"okay", "go back", or say the answer':it.t==='cq'&&!shown?labelsOf(it.set).map(l=>'"'+l+'"').join(', ')+', or "I don\'t know"':it.t==='q'&&it.o&&!shown?'"A", "B", "C", "D", or "I don\'t know"':'"okay", "go back", "help", or "stop"';
   el.textContent=on?'Listening. Say '+opts+'.':speak?'Reading aloud. Tap Okay to go on.':''}
 async function handsFree(on){hfOn=on;if(on!==speak)$('voice').onclick();if(on!==listening)toggleMic();
-  $('hf').setAttribute('aria-pressed',on);$('hf').textContent=on?'Hands-free is on (tap to stop)':'Start hands-free';
+  $('hf').setAttribute('aria-pressed',on);$('hf').textContent=on?'Hands-free: on':'Start hands-free';
   try{if(on&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen')}else if(wake){wake.release();wake=null}}catch(e){}
   if(on&&!listening)note('Reading aloud is on, but this browser blocked the microphone. Tap Okay to go on, or open this page in Chrome or Safari.');setStatus()}
 $('hf').onclick=()=>handsFree(!hfOn);
 $('wgo').onclick=()=>{$('welcome').hidden=true;try{localStorage.setItem('bassnotes-seen','1')}catch(e){}handsFree(true)};
 $('wtap').onclick=()=>{$('welcome').hidden=true;try{localStorage.setItem('bassnotes-seen','1')}catch(e){}};
-let pocket=false,pTimer=null,pStart=0,pRaf=null;
+let brk=false,pocket=false,pTimer=null,pStart=0,pRaf=null;
 async function keepAwake(){try{if(navigator.wakeLock&&(!wake||wake.released))wake=await navigator.wakeLock.request('screen')}catch(e){}}
 function pocketOn(){pocket=true;$('pocket').hidden=false;$('pline').textContent=$('line').textContent;if(!hfOn)handsFree(true);keepAwake();
   if(!navigator.wakeLock)note('This browser cannot keep the screen on by itself. Set Auto-Lock to Never in your phone settings while you study.')}
@@ -359,10 +381,17 @@ function pUp(e){if(e&&e.preventDefault)e.preventDefault();clearTimeout(pTimer);c
 $('pk').onclick=pocketOn;
 const pkEl=$('pocket');pkEl.onpointerdown=pDown;pkEl.onpointerup=pUp;pkEl.onpointercancel=pUp;pkEl.onpointerleave=pUp;pkEl.oncontextmenu=e=>{if(e&&e.preventDefault)e.preventDefault()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(pocket||hfOn))keepAwake()});
+let gbAt=-1,gbT=0,hpAt=-1,hpN=0;
+function goBack(){if(drill)return back();if(gbAt===i&&now()-gbT<8000&&i>0){back();gbAt=i;gbT=now();return}gbAt=i;gbT=now();render();note('Same line again. Tap Go back once more to go one line earlier.')}
+function helpMe(){const it=L[i];if(drill)return drillOkay();if(isQ(it)&&!shown)return idk();
+  if(hpAt===i&&hpN===1&&it.e){hpN=2;return extra('e','example')}hpAt=i;hpN=1;
+  if(it.s)return extra('s','breakdown');if(it.e)return extra('e','example');if(catOf(it)&&catOf(it).wild)return wild();
+  note('No extra help is saved for this line. Tap Go back to hear it again.',true)}
+$('goback').onclick=goBack;$('help').onclick=helpMe;
 $('skip').onclick=skip;$('who').onclick=who;
 $('mode').onchange=e=>{mode=e.target.value;scope=null;open(cur);note(mode==='review'?'Review: questions only, missed ones first, then the ones you have not seen longest.':mode==='map'?'Map: every key in order, no questions. Good right before the exam.':'Learn: story, then the key, then a question.')};
 $('drive').onclick=()=>{drive=!drive;$('drive').setAttribute('aria-pressed',drive);$('drive').textContent='Driving mode: '+(drive?'on':'off');const sp=i;open(cur);if(mode==='learn'&&sp<L.length){i=Math.min(sp,L.length-1);render(false)}note(drive?'Driving mode: no mixed rounds, questions are announced first and never time out, and the app will not suggest switches. Turn on Read aloud and Voice commands, then put the phone down.':'Driving mode off.')};
-$('export').onclick=()=>{const log=JSON.stringify({lesson:cur,when:new Date().toISOString(),session:stats,signals:sig,pace:+paceM().toFixed(2),history:H.q});const show=()=>{$('promptbox').value=log;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy your log from the box.'};
+$('export').onclick=()=>{const log=JSON.stringify({lesson:cur,when:new Date().toISOString(),session:stats,hollowOkayRate:(stats.right+stats.wrong)?+(stats.wrong/(stats.right+stats.wrong)).toFixed(2):null,signals:sig,pace:+paceM().toFixed(2),history:H.q});const show=()=>{$('promptbox').value=log;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy your log from the box.'};
   try{navigator.clipboard.writeText(log).then(()=>{$('addnote').textContent='Study log copied. No audio is ever recorded.'},show)}catch(e){show()}};
 $('idk').onclick=idk;$('drill').onclick=startDrill;$('slow').onclick=()=>speed(-0.1);$('fast').onclick=()=>speed(0.1);
 $('chapter').onchange=e=>{const v=+e.target.value;restarts[v]=(restarts[v]||0)+1;i=v;drill=null;render();sg().R++;checkFit();if(restarts[v]>=2&&!suggesting)note('Two restarts means switch. Don\'t repeat a third time: try the key drill or turn Question mode on.')};
@@ -381,7 +410,7 @@ function heard(t){const it=L[i];
   if(/don'?t know/.test(t))idk();else if(/exaggerate|crazier|crazy/.test(t))wild();else if(/compare|difference/.test(t))compare();
   else if(/break it down|simpler/.test(t))extra('s','breakdown');else if(/example/.test(t))extra('e','example');
   else if(/key drill|keys/.test(t))startDrill();else if(/slower/.test(t))speed(-0.1);else if(/faster/.test(t))speed(0.1);
-  else if(/teach me first/.test(t))idk();else if(/again|repeat/.test(t))again();else if(/back/.test(t))back();else if(/where/.test(t))where();else if(/stop/.test(t))stop();
+  else if(/teach me first/.test(t))idk();else if(/again|repeat/.test(t))again();else if(/back/.test(t))goBack();else if(/\bhelp\b/.test(t))helpMe();else if(/where/.test(t))where();else if(/stop/.test(t))stop();
   else if(/\b(okay|ok|next|got it)\b/.test(t))okay()}
 function toggleMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -397,6 +426,14 @@ function upd(){$('mic').setAttribute('aria-pressed',listening);$('mic').textCont
 $('mic').onclick=toggleMic;
 $('copy').onclick=()=>{const show=()=>{$('promptbox').value=PROMPT;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy the prompt from the box.'};
   try{navigator.clipboard.writeText(PROMPT).then(()=>{$('addnote').textContent='Prompt copied. Paste it into your AI.'},show)}catch(e){show()}};
+function lessonCheck(items){let lines=0,long=0,run=0,maxRun=0,sum=0;const cues={};let dup=[];
+  for(const it of items){if(it.t==='p'){lines++;run++;maxRun=Math.max(maxRun,run);const w=it.x.split(/\s+/).length;let k=0;if(w>12){k++;long++}if((it.x.match(/,/g)||[]).length>=2||/ and .* and /.test(it.x))k++;sum+=0.95*Math.pow(0.75,k);
+      if(it.k&&it.k.includes('=')){const c=it.k.split('=')[0].trim().toLowerCase();if(cues[c]&&!dup.includes(c))dup.push(c);cues[c]=1}}
+    else if(it.t==='q'||it.t==='set')run=0}
+  if(!lines)return '';let m=' Lesson check: '+(lines-long)+' of '+lines+' lines are 12 words or fewer. Predicted okay rate '+Math.round(100*sum/lines)+'%.';
+  if(maxRun>8)m+=' One stretch goes '+maxRun+' lines with no question (the rule is 8).';
+  if(dup.length)m+=' These cue words are used for two keys, which causes mix-ups: '+dup.slice(0,4).join(', ')+'.';
+  if(long>lines*0.2||maxRun>12)m+=' You can ask your AI to shorten the long lines and add questions.';return m}
 function parseLesson(raw){
   let t=raw.trim().replace(/^```[a-z]*\s*/i,'').replace(/```\s*$/,'');
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<0)throw new Error('That does not look like a lesson file. It should start with { and end with }.');
@@ -413,7 +450,7 @@ function parseLesson(raw){
   return{title:String(o.title||'My lesson').slice(0,60),items:out,cast:typeof o.cast==='string'?o.cast.slice(0,700):''}}
 $('load').onclick=()=>{try{const les=parseLesson($('paste').value);let n=les.title;if(n===BUILTIN.title||n===DEMO.title||n===TUT.title)n+=' (mine)';
   lessons[n]={items:les.items,cast:les.cast};store();$('paste').value='';open(n,false);
-  $('addnote').textContent='Loaded "'+n+'": '+L.filter(x=>x.t==='p').length+' lines, '+L.filter(x=>x.t==='q'||x.t==='cq').length+' questions, '+les.items.filter(x=>x.t==='set').length+' look-alike sets.'}
+  $('addnote').textContent='Loaded "'+n+'": '+L.filter(x=>x.t==='p').length+' lines, '+L.filter(x=>x.t==='q'||x.t==='cq').length+' questions, '+les.items.filter(x=>x.t==='set').length+' look-alike sets.'+lessonCheck(les.items)}
   catch(e){$('addnote').textContent=e.message}};
 $('remove').onclick=()=>{if(cur===BUILTIN.title||cur===DEMO.title||cur===TUT.title){$('addnote').textContent='Built-in lessons stay. Pick one of your own lessons to remove it.';return}
   const n=cur;delete lessons[n];store();try{localStorage.removeItem('bassnotes-spot-'+n)}catch(e){}open(BUILTIN.title);$('addnote').textContent='Removed "'+n+'".'};
