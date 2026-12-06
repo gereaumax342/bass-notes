@@ -47,6 +47,9 @@ textarea{min-height:110px;font-size:14px}
 .choices{display:flex;flex-wrap:wrap;gap:8px}.choices:empty{display:none}
 .status{margin:0;font-size:14px;color:var(--muted);min-height:1.4em}.status.on{color:var(--accent);font-weight:700}
 .hf{background:var(--panel);border:2px solid var(--accent);color:var(--accent);border-radius:14px;padding:14px;font-family:var(--display);font-weight:700;font-size:18px}.hf[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.pocket{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pocket[hidden]{display:none}
+.pline{color:#3a3a3a;font-family:var(--display);font-size:20px;text-align:center;margin:0;max-width:420px}.phint{color:#2e2e2e;font-size:13px;text-align:center;margin:0}
+.phold{width:160px;height:6px;background:#161616;border-radius:3px;overflow:hidden}.pbar{height:100%;width:0;background:#3a3a3a}
 .welcome{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;align-items:center;justify-content:center;padding:16px}.welcome[hidden]{display:none}
 .wbox{max-width:420px;width:100%;display:flex;flex-direction:column;gap:6px}.wbox h2{font-family:var(--display);font-size:30px;margin:0;line-height:1.1;text-wrap:balance}.wbox ol{font-size:19px;padding-left:24px;display:flex;flex-direction:column;gap:8px}
 .toggles{display:flex;gap:8px;flex-wrap:wrap}
@@ -61,6 +64,11 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 </style>
 </head>
 <body>
+<div class="pocket" id="pocket" hidden>
+<p class="pline" id="pline"></p>
+<div class="phold"><div class="pbar" id="pbar"></div></div>
+<p class="phint">Pocket mode. Screen stays on. Touches are ignored.<br>Press and hold anywhere for 2 seconds to unlock.</p>
+</div>
 <div class="welcome" id="welcome" hidden>
 <div class="wbox" role="dialog" aria-labelledby="wt">
 <h2 id="wt">Study with your hands busy</h2>
@@ -102,6 +110,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <button class="okay" id="okay">Okay</button>
 <p class="status" id="status" aria-live="polite"></p>
 <button class="hf" id="hf" aria-pressed="false">Start hands-free</button>
+<button class="hf" id="pk">Pocket mode (dark screen, locked)</button>
 <div class="row">
 <button id="again">Again</button><button id="back">Back</button><button id="slower">Break it down</button>
 <button id="example">Example</button><button id="idk">I don't know</button><button id="stop">Stop</button>
@@ -241,7 +250,7 @@ function render(talk=true){
   const p=pctAt(i);$('fill').style.width=p+'%';$('pct').textContent=p+'%';
   if(chapters.length)$('chapter').value=chapterOf(i)[0];
   if(mode==='learn'&&!scope){try{localStorage.setItem('bassnotes-spot-'+cur,String(i));localStorage.setItem('bassnotes-pct-'+cur,String(p))}catch(e){}}
-  setStatus();
+  setStatus();if(pocket)$('pline').textContent=$('line').textContent;
   tShown=now();H.left=tShown;if(it.k){H.k=H.k||{};if(!H.k[it.k])H.k[it.k]=tShown}saveH();suggesting=false;
   quiet();if(talk)say((drive&&isQ(it)?'Question coming. Answer when it is safe. ':'')+textFor(it)+(it.t==='cq'?' Is it '+labelsOf(it.set).join(', or ')+'?':it.t==='q'?(it.o?' Say the letter.':' Say okay when you have your answer.'):''))}
 function reveal(t){$('ans').textContent=t;$('ans').hidden=false;say(t)}
@@ -339,6 +348,17 @@ async function handsFree(on){hfOn=on;if(on!==speak)$('voice').onclick();if(on!==
 $('hf').onclick=()=>handsFree(!hfOn);
 $('wgo').onclick=()=>{$('welcome').hidden=true;try{localStorage.setItem('bassnotes-seen','1')}catch(e){}handsFree(true)};
 $('wtap').onclick=()=>{$('welcome').hidden=true;try{localStorage.setItem('bassnotes-seen','1')}catch(e){}};
+let pocket=false,pTimer=null,pStart=0,pRaf=null;
+async function keepAwake(){try{if(navigator.wakeLock&&(!wake||wake.released))wake=await navigator.wakeLock.request('screen')}catch(e){}}
+function pocketOn(){pocket=true;$('pocket').hidden=false;$('pline').textContent=$('line').textContent;if(!hfOn)handsFree(true);keepAwake();
+  if(!navigator.wakeLock)note('This browser cannot keep the screen on by itself. Set Auto-Lock to Never in your phone settings while you study.')}
+function pocketOff(){pocket=false;$('pocket').hidden=true;$('pbar').style.width='0';note('Unlocked. Hands-free is still on.')}
+function pDown(e){if(e&&e.preventDefault)e.preventDefault();clearTimeout(pTimer);pStart=now();pTimer=setTimeout(pocketOff,2000);
+  const step=()=>{if(!pocket||!pStart)return;$('pbar').style.width=Math.min(100,(now()-pStart)/20)+'%';pRaf=setTimeout(step,50)};step()}
+function pUp(e){if(e&&e.preventDefault)e.preventDefault();clearTimeout(pTimer);clearTimeout(pRaf);pStart=0;$('pbar').style.width='0'}
+$('pk').onclick=pocketOn;
+const pkEl=$('pocket');pkEl.onpointerdown=pDown;pkEl.onpointerup=pUp;pkEl.onpointercancel=pUp;pkEl.onpointerleave=pUp;pkEl.oncontextmenu=e=>{if(e&&e.preventDefault)e.preventDefault()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(pocket||hfOn))keepAwake()});
 $('skip').onclick=skip;$('who').onclick=who;
 $('mode').onchange=e=>{mode=e.target.value;scope=null;open(cur);note(mode==='review'?'Review: questions only, missed ones first, then the ones you have not seen longest.':mode==='map'?'Map: every key in order, no questions. Good right before the exam.':'Learn: story, then the key, then a question.')};
 $('drive').onclick=()=>{drive=!drive;$('drive').setAttribute('aria-pressed',drive);$('drive').textContent='Driving mode: '+(drive?'on':'off');const sp=i;open(cur);if(mode==='learn'&&sp<L.length){i=Math.min(sp,L.length-1);render(false)}note(drive?'Driving mode: no mixed rounds, questions are announced first and never time out, and the app will not suggest switches. Turn on Read aloud and Voice commands, then put the phone down.':'Driving mode off.')};
@@ -397,7 +417,7 @@ $('load').onclick=()=>{try{const les=parseLesson($('paste').value);let n=les.tit
   catch(e){$('addnote').textContent=e.message}};
 $('remove').onclick=()=>{if(cur===BUILTIN.title||cur===DEMO.title||cur===TUT.title){$('addnote').textContent='Built-in lessons stay. Pick one of your own lessons to remove it.';return}
   const n=cur;delete lessons[n];store();try{localStorage.removeItem('bassnotes-spot-'+n)}catch(e){}open(BUILTIN.title);$('addnote').textContent='Removed "'+n+'".'};
-document.addEventListener('keydown',e=>{if(['SELECT','TEXTAREA','BUTTON','SUMMARY'].includes(e.target.tagName))return;if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();okay()}else if(e.key==='ArrowLeft')back()});
+document.addEventListener('keydown',e=>{if(pocket){e.preventDefault();return}if(['SELECT','TEXTAREA','BUTTON','SUMMARY'].includes(e.target.tagName))return;if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();okay()}else if(e.key==='ArrowLeft')back()});
 BUILTIN.items.forEach(it=>{if(it.t==='ch'&&it.x==='Vision')it.x='Chunk 5: Vision';if(it.t==='p'&&/ = /.test(it.x)&&it.x.length<60)it.k=it.x.replace(/\.$/,'')});
 BUILTIN.cast='Ana and Luis Delgado are a couple, and you are their financial coach. Ana wants a trip to see her 84 year old grandmother. Luis wants to save for a house. Ana avoids looking at money. Luis saves quietly and has 22,000 dollars she does not know about.';DEMO.cast='Jake throws money away. Grandma hides it in her mattress. Tyler thinks a million dollars fixes everything. Brandon leases a Lamborghini to look rich.';
 lessons[TUT.title]=TUT;lessons[BUILTIN.title]=BUILTIN;lessons[DEMO.title]=DEMO;
