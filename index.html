@@ -102,6 +102,16 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 #home .hb{gap:10px!important}#home h1{margin:0}#home p{margin:0}
 #home #hadd,#home #htalk{min-height:0!important;padding:12px 18px!important;font-size:20px!important}
 #homeBtn{display:none!important}
+.lis{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);min-height:24px;flex:none;overflow:hidden;white-space:nowrap}
+.lis .dot{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none}
+.lis.on .dot{background:#d33;animation:pulse 1s infinite}.lis.on{color:var(--ink);font-weight:700}
+.lis .heard{font-weight:400;font-style:italic;overflow:hidden;text-overflow:ellipsis;flex:1}
+@keyframes pulse{50%{opacity:.3}}
+.app .card{overflow:hidden!important}
+.app .two,.app .bar,.app .status,.app .note{flex:none}
+.app .big{min-height:0;padding:12px 8px}
+.app .hf{padding:10px 6px}
+.app .status,.app .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <script src="https://lockinstudy.vercel.app/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -132,15 +142,7 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <button class="small" id="wtap" style="width:100%;margin-top:8px">I'll tap the buttons</button>
 </div></div>
 <div class="app">
-<header>
-<svg class="logo" viewBox="0 0 128 80" role="img" aria-label="Okay Study logo: a fish whose tail is a sound wave">
-<path d="M52 40c10-20 34-26 54-14 6 4 12 9 16 14-4 5-10 10-16 14-20 12-44 6-54-14z" fill="var(--accent)"/>
-<circle cx="104" cy="35" r="4" fill="var(--bg)"/>
-<path d="M70 22l12-10 6 12z" fill="var(--accent)"/>
-<g stroke="var(--accent)" stroke-width="6" stroke-linecap="round"><path d="M44 28v24"/><path d="M32 18v44"/><path d="M20 30v20"/><path d="M8 36v8"/></g>
-</svg>
-<div><h1>Okay Study</h1><p id="sub">Study by ear. Say okay to keep going.</p></div>
-</header>
+<div id="lis" class="lis" aria-live="polite"><span class="dot"></span><span id="lisT">Mic off</span><span id="heardT" class="heard"></span></div>
 
 <div class="bar"><div class="track"><div class="fill" id="fill"></div></div><div class="pct" id="pct">0%</div></div>
 
@@ -333,7 +335,7 @@ function render(talk=true){
   const p=pctAt(i);$('fill').style.width=p+'%';$('pct').textContent=p+'%';
   if(chapters.length)$('chapter').value=chapterOf(i)[0];
   if(mode==='learn'&&!scope){try{localStorage.setItem('bassnotes-spot-'+cur,String(i));localStorage.setItem('bassnotes-pct-'+cur,String(p))}catch(e){}}
-  $('sub').textContent=cur+(mode!=='learn'?' ('+mode+')':'');if(!brk&&sess.active>2700){brk=true;note('You have been at it about 45 minutes. A short break helps it stick. Your spot is saved.',true)}
+  if($('sub'))$('sub').textContent=cur+(mode!=='learn'?' ('+mode+')':'');if(!brk&&sess.active>2700){brk=true;note('You have been at it about 45 minutes. A short break helps it stick. Your spot is saved.',true)}
   setStatus();if(pocket)$('pline').textContent=$('line').textContent;
   tShown=now();H.left=tShown;if(it.k){H.k=H.k||{};if(!H.k[it.k])H.k[it.k]=tShown}saveH();suggesting=false;
   quiet();if(talk)say((drive&&isQ(it)?'Question coming. Answer when it is safe. ':'')+textFor(it)+(it.t==='cq'?' Is it '+labelsOf(it.set).join(', or ')+'?':it.t==='q'?(it.o?' Say the letter.':' Say okay when you have your answer.'):''))}
@@ -498,15 +500,23 @@ function heard0(t){const it=L[i];
   else if(/key drill|keys/.test(t))startDrill();else if(/slower/.test(t))speed(-0.1);else if(/faster/.test(t))speed(0.1);
   else if(/teach me first/.test(t))idk();else if(/again|repeat/.test(t))again();else if(/back/.test(t))goBack();else if(/\bhelp\b/.test(t))helpMe();else if(/where/.test(t))where();else if(/stop/.test(t))stop();
   else if(/\b(okay|ok|next|got it)\b/.test(t))okay()}
+let lastHeardAt=0,gotAny=false,micFails=0;
+function lisShow(on,txt){const b=$('lis');if(!b)return;b.classList.toggle('on',on);$('lisT').textContent=on?'Listening…':'Mic off';if(txt!==undefined)$('heardT').textContent=txt?'Heard: "'+txt+'"':''}
+function startRec(){try{rec.start()}catch(e){}}
 function toggleMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){note('Voice commands are not available in this browser. Use the buttons.');return}
-  if(listening){listening=false;try{rec.stop()}catch(e){}}
-  else{try{rec=new SR();rec.continuous=true;rec.interimResults=false;
-    rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase();if(talking&&!/stop/.test(t))return;quiet();heard(t)};
-    rec.onerror=()=>{listening=false;upd();note('Voice commands were blocked here. Use the buttons, or open the app link in Chrome or Safari.')};
-    rec.onend=()=>{if(listening){try{rec.start()}catch(e){}}};
-    rec.start();listening=true;note('Voice is on. Heads up: in Chrome and Safari the browser may send your voice to Google or Apple to turn it into words. This app saves no audio.')}catch(e){listening=false;note('Voice commands could not start. Use the buttons.')}}
+  if(!SR){note('Voice is not available in this browser. Open the link in Safari or Chrome.');return}
+  if(listening){listening=false;try{rec.stop()}catch(e){}lisShow(false,'');upd();return}
+  try{rec=new SR();const ios=/iP(hone|ad|od)/.test(navigator.userAgent);rec.continuous=!ios;rec.interimResults=true;rec.lang='en-US';
+    rec.onstart=()=>{lisShow(true)};rec.onaudiostart=()=>{lisShow(true)};
+    rec.onresult=e=>{gotAny=true;micFails=0;const r=e.results[e.results.length-1];const t=r[0].transcript.toLowerCase().trim();lisShow(true,t);
+      const idx=e.results.length-1+(r.isFinal?1000:0);
+      const cmd=/\b(okay|ok|next|got it|back|help|again|repeat|slower|faster|stop|where|example|simpler|keys)\b/.test(t);
+      if(!r.isFinal&&!cmd)return;if(Date.now()-lastHeardAt<1200)return;
+      lastHeardAt=Date.now();if(talking){try{speechSynthesis.cancel()}catch(x){}talking=false}quiet();heard(t)};
+    rec.onerror=ev=>{const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed'){listening=false;lisShow(false,'');upd();note('Mic blocked. iPhone: Settings > Safari > Microphone > Allow, and Settings > Siri > turn on Siri (Safari uses it for speech). Or open the link in Safari instead of the home-screen icon.')}else if(c&&c!=='no-speech'&&c!=='aborted'){note('Mic problem: '+c+'. Still trying…')}};
+    rec.onend=()=>{if(!listening){lisShow(false);return}if(!gotAny)micFails++;if(micFails>8){listening=false;lisShow(false,'');upd();note('The mic never heard anything. Open the link in Safari (not the home-screen icon) and try again.');return}setTimeout(startRec,250)};
+    gotAny=false;micFails=0;rec.start();listening=true;lisShow(true,'');note('Mic on. Say "okay" anytime, even while it talks.')}catch(e){listening=false;lisShow(false,'');note('Voice could not start: '+e.message)}
   upd()}
 function upd(){$('mic').setAttribute('aria-pressed',listening);$('mic').textContent='Voice commands: '+(listening?'on':'off');if(typeof setStatus==='function'&&L.length)setStatus()}
 $('mic').onclick=toggleMic;
@@ -782,5 +792,12 @@ window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextA
 })();
 </script>
 
+<script>
+(function(){function fit(){const c=document.querySelector('.app .card');if(!c)return;const els=c.querySelectorAll('.line,p,.choices button');let f=38;els.forEach(e=>e.style.fontSize='');
+ for(f=38;f>=13;f-=1){els.forEach(e=>e.style.fontSize=f+'px');if(c.scrollHeight<=c.clientHeight+1)break}}
+ if(typeof render==='function'){const r0=render;window.render=render=function(){const o=r0.apply(this,arguments);requestAnimationFrame(fit);return o}}
+ const c=document.querySelector('.app .card');if(c&&window.MutationObserver)new MutationObserver(()=>requestAnimationFrame(fit)).observe(c,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});
+ addEventListener('resize',fit);fit()})();
+</script>
 </body>
 </html>
