@@ -160,6 +160,7 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <button class="hf" id="hf" aria-pressed="false">Start hands-free</button>
 <button class="hf" id="pk">Pocket mode</button>
 </div>
+<button class="hf" id="songnow" type="button" style="width:100%;margin-top:8px">🎵 Play a song now</button>
 <p class="status" id="status" aria-live="polite"></p>
 <p class="note" id="note"></p>
 
@@ -478,6 +479,8 @@ $('voice').onclick=()=>{speak=!speak;
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
 function heard(t){t=t.toLowerCase();
   if(asleep){if(/start listening|wake up|listen again|i'?m back/.test(t)){asleep=false;speak=true;say('I am listening again.')}return}
+  if(window.songCmd&&window.songCmd(t))return;
+  if(/play (a |me a |my |some )?(song|music)|song (now|break)|music break/.test(t)&&window.songNow){window.songNow();return}
   if(/stop listening|mute|don'?t listen|go to sleep/.test(t)){asleep=true;try{speechSynthesis.cancel()}catch(x){}clearTimeout(aT);note('Not listening. Say start listening to wake me.',true);return}
   if(/pause|stop studying|hold on|take a break/.test(t)){try{speechSynthesis.cancel()}catch(x){}clearTimeout(aT);note('Paused. Say resume to keep going.',true);return}
   if(/resume|start studying|keep going|continue|let'?s go/.test(t)&&$('home').hidden){speak=true;try{render(true)}catch(x){say('Back to it.')}return}
@@ -599,7 +602,7 @@ $('aup').onclick=async()=>{if(!SB)return;const {data,error}=await SB.auth.signUp
 $('aout').onclick=async()=>{await pushSync();await SB.auth.signOut();SBU=null;paintAcct()};
 initAcct();
 </script>
-<script>try{const SAY={okay:'okay',goback:'go back',help:'help me',pk:'pocket',htalk:'options',hhow:'how',homeBtn:'home',hadd:'add',again:'again',stop:'pause',skip:'skip',slow:'slower',fast:'faster',where:'where am i',example:'example',idk:"I don't know"};for(const k in SAY){const e=document.getElementById(k);if(e)e.dataset.say=SAY[k]}}catch(e){}</script><div id="nav"><button id="navBack">‹ Back</button><button id="navHome">⌂ Home</button></div>
+<script>try{const SAY={okay:'okay',goback:'go back',help:'help me',pk:'pocket',htalk:'options',hhow:'how',homeBtn:'home',hadd:'add',again:'again',stop:'pause',skip:'skip',slow:'slower',fast:'faster',where:'where am i',example:'example',idk:"I don't know",songnow:'play a song'};for(const k in SAY){const e=document.getElementById(k);if(e)e.dataset.say=SAY[k]}}catch(e){}</script><div id="nav"><button id="navBack">‹ Back</button><button id="navHome">⌂ Home</button></div>
 <div id="addp" hidden><h2 style="margin:0">Add a lesson</h2><input id="aname" placeholder="Lesson name (example: Bio Exam 2)"><textarea id="anotes" placeholder="Paste your class notes here. Each line becomes one piece the app reads to you."></textarea><button class="okay big" id="amake" style="flex:none;min-height:80px;font-size:26px">Make my lesson</button><p id="amsg" style="margin:0;color:var(--muted)"></p></div>
 <script>
 (function(){
@@ -620,7 +623,7 @@ $('amake').onclick=()=>{const raw=$('anotes').value.trim();if(!raw){$('amsg').te
 <div id="ytbox" style="width:min(90vw,480px);aspect-ratio:16/9;display:none"></div>
 <button id="songplay" hidden style="font-size:22px;padding:16px 28px;border-radius:14px">▶ Play my song</button>
 <button id="songskip" style="font-size:18px;padding:12px 22px;border-radius:12px">Back to studying</button>
-<div style="font-size:14px;opacity:.6">Studying picks up right where you left off when the song ends.</div></div>
+<div style="font-size:14px;opacity:.6">Studying picks up right where you left off when the song ends.<br>Say "pause", "play", "again", "louder", "quieter" or "back to studying".</div></div>
 <audio id="songaud" preload="none"></audio>
 
 <script>
@@ -651,17 +654,28 @@ async function playYt(x){await loadYT();$('ytbox').style.display='block';$('ytbo
  ytP=new YT.Player('ytp',{width:'100%',height:'100%',videoId:x.id,playerVars:{autoplay:1,controls:1,rel:0,playsinline:1,modestbranding:1},events:{onStateChange:e=>{if(e.data===0)endBreak()},onError:()=>endBreak()}})}
 async function startBreak(){const files=await all(),yts=ytList();const list=[...files.map(f=>({f})),...(navigator.onLine?yts.map(y=>({y})):[])];if(!list.length){nextAt=active()+mins*60;return false}
  let k=0;try{k=(+localStorage.getItem('okay-songidx')||0)%list.length;localStorage.setItem('okay-songidx',String(k+1))}catch(e){}
- const pick=list[k];onBreak=true;if(pick.y){try{speechSynthesis.cancel()}catch(e){}try{micWas=listening;if(listening)toggleMic()}catch(e){}$('songtime').textContent='';$('songplay').hidden=true;await playYt(pick.y);return true}const song=pick.f;try{speechSynthesis.cancel()}catch(e){}
- try{micWas=listening;if(listening)toggleMic()}catch(e){}
+ const pick=list[k];onBreak=true;if(pick.y){try{speechSynthesis.cancel()}catch(e){}$('songtime').textContent='';$('songplay').hidden=true;await playYt(pick.y);return true}const song=pick.f;try{speechSynthesis.cancel()}catch(e){}
+ 
  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(song.blob);aud.src=url;aud.currentTime=0;
  $('songname').textContent=song.name;$('songtime').textContent='';$('songbrk').style.display='flex';$('songplay').hidden=true;
  try{await aud.play()}catch(e){$('songplay').hidden=false}
  return true}
 function endBreak(){if(!onBreak)return;onBreak=false;try{aud.pause()}catch(e){}try{if(ytP){ytP.destroy();ytP=null}}catch(e){}$('ytbox').style.display='none';$('ytbox').innerHTML='';$('songbrk').style.display='none';nextAt=active()+mins*60;
- try{if(micWas&&!listening)toggleMic()}catch(e){}
+ 
  try{render()}catch(e){}}
 $('songplay').onclick=()=>{aud.play().then(()=>{$('songplay').hidden=true}).catch(()=>{})};
-$('songskip').onclick=endBreak;aud.onended=endBreak;aud.onerror=endBreak;
+$('songskip').onclick=endBreak;
+window.songCmd=t=>{if(!onBreak)return false;
+ const yt=ytP&&ytP.pauseVideo;
+ if(/skip|stop (the )?song|back to (study|studying)|end (the )?song|next|done|resume studying|keep studying/.test(t)){endBreak();return true}
+ if(/pause/.test(t)){yt?ytP.pauseVideo():aud.pause();return true}
+ if(/again|replay|restart|start over|from the (top|beginning)/.test(t)){if(yt){ytP.seekTo(0);ytP.playVideo()}else{aud.currentTime=0;aud.play()}return true}
+ if(/play|resume|unpause|keep (going|playing)/.test(t)){yt?ytP.playVideo():aud.play();return true}
+ if(/louder|volume up/.test(t)){if(yt)ytP.setVolume(Math.min(100,ytP.getVolume()+20));else aud.volume=Math.min(1,aud.volume+0.2);return true}
+ if(/quieter|softer|volume down/.test(t)){if(yt)ytP.setVolume(Math.max(10,ytP.getVolume()-20));else aud.volume=Math.max(0.1,aud.volume-0.2);return true}
+ return true};
+window.songNow=async()=>{if(onBreak)return;const it=(typeof L!=='undefined')?L[i]:null;const ok=await startBreak();if(!ok){try{note('Add a song first: paste a YouTube link or pick a song file in settings under Song break.',true)}catch(e){}}};
+$('songnow').onclick=()=>window.songNow();aud.onended=endBreak;aud.onerror=endBreak;
 aud.ontimeupdate=()=>{if(!aud.duration)return;const r=Math.max(0,Math.round(aud.duration-aud.currentTime));$('songtime').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')+' left'};
 const orig=window.render;
 window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextAt=active()+mins*60;const it=(typeof L!=='undefined'&&typeof i!=='undefined')?L[i]:null;
