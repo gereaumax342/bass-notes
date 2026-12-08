@@ -107,7 +107,7 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="big" id="hadd">➕ Add a lesson</button><button class="okay big" id="htalk">🎤 Talk to me (hands-free)</button><button class="help" id="hacct">👤 Account (same login as LockIn Study)</button><button class="help" id="hhow">How the app works</button></div></div>
+<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="big" id="hadd">➕ Add a lesson</button><button class="big" id="hsongs">🎵 My songs</button><button class="okay big" id="htalk">🎤 Talk to me (hands-free)</button><button class="help" id="hacct">👤 Account (same login as LockIn Study)</button><button class="help" id="hhow">How the app works</button></div></div>
 <div id="acct" hidden style="position:fixed;inset:0;z-index:60;background:var(--bg);padding:24px 16px;overflow:auto"><div style="max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:12px">
 <h2 style="font-family:var(--display);margin:0">Your account</h2>
 <p class="note" id="astatus">Use your LockIn Study login. Your progress, lessons and settings save to your account on every device.</p>
@@ -181,16 +181,7 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <select id="vpick" aria-label="Voice"><option value="">Voice: best on this phone</option></select>
 <select id="spick" aria-label="Talking speed"><option value="0.75">Talking speed: slow</option><option value="0.95">Talking speed: normal</option><option value="1.15">Talking speed: fast</option><option value="1.35">Talking speed: very fast</option></select>
 <select id="volpick" aria-label="App volume"><option value="1">App volume: 100%</option><option value="0.8">App volume: 80%</option><option value="0.6">App volume: 60%</option><option value="0.4">App volume: 40%</option></select>
-<select id="mpick" aria-label="Song break"><option value="0">Song break: off</option><option value="15">Song break: every 15 min</option><option value="20">Song break: every 20 min</option><option value="30">Song break: every 30 min</option></select>
-<button id="maddb" type="button">🎵 My break songs</button><input id="mfile" type="file" accept="audio/*" multiple hidden>
-<div style="display:flex;gap:6px;margin-top:6px"><input id="ytin" placeholder="Paste a YouTube song link" style="flex:1;min-width:0;font-size:16px;padding:10px"><button id="ytadd" type="button">Add</button></div><div id="ytlist" style="font-size:14px;margin-top:4px"></div>
-<details id="mhelp" style="margin-top:6px"><summary>🎵 How to add break songs</summary><ol style="margin:6px 0 0 18px;line-height:1.5">
-<li><b>Easiest:</b> copy a song's YouTube link, paste it in the box above and tap Add. It plays right inside Okay Study during your break (needs internet).</li>
-<li><b>Or,</b> to play songs with no internet: get a song file (MP3 or M4A) you're allowed to keep: songs you bought (iTunes Store, Amazon Music), your own beats, or free music from Pixabay Music, Free Music Archive or the YouTube Audio Library.</li>
-<li>Save it to your phone's Files app (iPhone) or Downloads (laptop).</li>
-<li>Tap <b>🎵 My break songs</b> and pick the files. You can pick several at once.</li>
-<li>Set <b>Song break</b> to every 15 min. Each break plays the next song on your list, then studying picks back up.</li></ol>
-<p style="margin:6px 0 0">Songs save on each device, so add them on your phone and your laptop.</p></details>
+<button id="msongs2" type="button" style="width:100%">🎵 My songs</button>
 <select id="apick" aria-label="Next line"><option value="0">Next line: when I say okay</option><option value="2">Next line: auto after 2 sec</option><option value="5">Next line: auto after 5 sec</option><option value="10">Next line: auto after 10 sec</option></select>
 </div>
 <div class="toggles" style="margin-top:10px">
@@ -617,71 +608,103 @@ $('amake').onclick=()=>{const raw=$('anotes').value.trim();if(!raw){$('amsg').te
   les={title:$('aname').value.trim()||('My lesson '+new Date().toLocaleDateString()),items}}}catch(e){$('amsg').textContent='Could not read that. Try plain notes.';return}
  lessons[les.title]=les;try{store()}catch(e){}$('addp').hidden=true;$('anotes').value='';$('aname').value='';$('home').hidden=true;try{$('welcome').hidden=true}catch(e){}open(les.title)};
 })();
-</script><div id="songbrk" style="position:fixed;inset:0;z-index:9999;background:#0b1f2a;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">
-<div style="font-size:64px">🎵</div><div style="font-size:26px;font-weight:700">Song break</div>
-<div id="songname" style="font-size:20px;opacity:.9"></div><div id="songtime" style="font-size:16px;opacity:.7"></div>
-<div id="ytbox" style="width:min(90vw,480px);aspect-ratio:16/9;display:none"></div>
-<button id="songplay" hidden style="font-size:22px;padding:16px 28px;border-radius:14px">▶ Play my song</button>
+</script><div id="songp" style="position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto;display:none">
+<div style="max-width:640px;margin:0 auto;padding:72px 16px 32px;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0">🎵 My songs</h2>
+<p style="margin:0;color:var(--muted)">One song plays as a break, then studying picks up where you left off. Saved to your account, so they show up on all your devices.</p>
+<label style="font-weight:700">Song break
+<select id="mpick" style="width:100%;font-size:18px;padding:12px;margin-top:6px"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="20">Every 20 minutes</option><option value="30">Every 30 minutes</option></select></label>
+<label style="font-weight:700">Add a song: paste a YouTube link
+<textarea id="ytin" rows="2" placeholder="https://youtu.be/..." style="width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin-top:6px;resize:vertical"></textarea></label>
+<button id="ytadd" class="okay big" type="button">➕ Add song</button>
+<div style="font-weight:700;margin-top:6px">Play order <span style="font-weight:400;color:var(--muted)">(drag ≡ to move)</span></div>
+<div id="slist" style="display:flex;flex-direction:column;gap:8px"></div>
+<p id="sempty" style="margin:0;color:var(--muted)">No songs yet. Paste a YouTube link above.</p>
+<details><summary>Play songs without internet</summary><p>Pick MP3 or M4A files you own (bought songs or your own beats). These stay on this device only.</p><button id="maddb" type="button" style="width:100%">📁 Add song files</button></details>
+<input id="mfile" type="file" accept="audio/*" multiple hidden>
+</div></div>
+<div id="songbrk" style="position:fixed;inset:0;z-index:9999;background:#0b1f2a;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">
+<div style="font-size:56px">🎵</div><div style="font-size:24px;font-weight:700">Song break</div>
+<div id="songname" style="font-size:20px;max-width:90vw"></div><div id="songtime" style="font-size:16px;opacity:.7"></div>
+<div id="ytbox" style="width:min(90vw,560px);aspect-ratio:16/9;display:none"></div>
+<button id="songplay" hidden style="font-size:22px;padding:16px 28px;border-radius:14px">▶ Play</button>
 <button id="songskip" style="font-size:18px;padding:12px 22px;border-radius:12px">Back to studying</button>
-<div style="font-size:14px;opacity:.6">Studying picks up right where you left off when the song ends.<br>Say "pause", "play", "again", "louder", "quieter" or "back to studying".</div></div>
+<div style="font-size:14px;opacity:.65">Say "pause", "play", "again", "louder", "quieter" or "back to studying".</div></div>
 <audio id="songaud" preload="none"></audio>
+
 
 <script>
 (function(){
 const $=id=>document.getElementById(id);
+const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 function db(){return new Promise((res,rej)=>{const r=indexedDB.open('okay-music',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function all(){try{const d=await db();return await new Promise(res=>{const q=d.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return[]}}
-async function add(files){const d=await db();const st=d.transaction('songs','readwrite').objectStore('songs');for(const f of files)st.add({name:f.name.replace(/\.[^.]+$/,''),blob:f});return new Promise(r=>st.transaction.oncomplete=r)}
-async function clear(){const d=await db();d.transaction('songs','readwrite').objectStore('songs').clear()}
-let mins=0;try{mins=+localStorage.getItem('okay-songmins')||0}catch(e){}
-$('mpick').value=String(mins);
-$('mpick').onchange=()=>{mins=+$('mpick').value;try{localStorage.setItem('okay-songmins',String(mins))}catch(e){};nextAt=null;paintBtn()};
-async function paintBtn(){const n=(await all()).length;$('maddb').textContent='🎵 My break songs ('+n+')'}
-paintBtn();
-$('maddb').onclick=async()=>{const n=(await all()).length;if(n&&confirm('Start over with new break songs? OK = replace them, Cancel = add more.')){await clear();paintBtn()}$('mfile').click()};
-$('mfile').onchange=async()=>{const f=[...$('mfile').files];if(!f.length)return;await add(f);$('mfile').value='';paintBtn();try{note('Added '+f.length+' song'+(f.length>1?'s':'')+' for your study breaks. They stay saved on this device.',true)}catch(e){}};
-let nextAt=null,onBreak=false,url=null,micWas=false,spkWas=false;
-const aud=$('songaud');
-function active(){try{return sess.active}catch(e){return 0}}
-function ytList(){try{return JSON.parse(localStorage.getItem('bassnotes-ytsongs')||'[]')}catch(e){return[]}}
-function ytId(u){const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:null}
-function paintYt(){const l=ytList();$('ytlist').innerHTML=l.map((x,n)=>'<div>🎵 '+x.n+' <button data-n="'+n+'" class="ytdel" type="button">remove</button></div>').join('');document.querySelectorAll('.ytdel').forEach(b=>b.onclick=()=>{const l=ytList();l.splice(+b.dataset.n,1);localStorage.setItem('bassnotes-ytsongs',JSON.stringify(l));paintYt()})}
-$('ytadd').onclick=()=>{const id=ytId($('ytin').value);if(!id){try{note('That does not look like a YouTube link. Copy it from the Share button in YouTube.',true)}catch(e){}return}const l=ytList();l.push({id,n:'Song '+(l.length+1)});localStorage.setItem('bassnotes-ytsongs',JSON.stringify(l));$('ytin').value='';paintYt();fetch('https://noembed.com/embed?url=https://youtu.be/'+id).then(r=>r.json()).then(j=>{if(j&&j.title){const l=ytList();const x=l.find(x=>x.id===id);if(x){x.n=j.title;localStorage.setItem('bassnotes-ytsongs',JSON.stringify(l));paintYt()}}}).catch(()=>{})};
-paintYt();window.addEventListener('storage',paintYt);
-let ytP=null;
-function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t)})}
-async function playYt(x){await loadYT();$('ytbox').style.display='block';$('ytbox').innerHTML='<div id="ytp"></div>';$('songname').textContent=x.n;$('songbrk').style.display='flex';
- ytP=new YT.Player('ytp',{width:'100%',height:'100%',videoId:x.id,playerVars:{autoplay:1,controls:1,rel:0,playsinline:1,modestbranding:1},events:{onStateChange:e=>{if(e.data===0)endBreak()},onError:()=>endBreak()}})}
-async function startBreak(){const files=await all(),yts=ytList();const list=[...files.map(f=>({f})),...(navigator.onLine?yts.map(y=>({y})):[])];if(!list.length){nextAt=active()+mins*60;return false}
- let k=0;try{k=(+localStorage.getItem('okay-songidx')||0)%list.length;localStorage.setItem('okay-songidx',String(k+1))}catch(e){}
- const pick=list[k];onBreak=true;if(pick.y){try{speechSynthesis.cancel()}catch(e){}$('songtime').textContent='';$('songplay').hidden=true;await playYt(pick.y);return true}const song=pick.f;try{speechSynthesis.cancel()}catch(e){}
- 
- if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(song.blob);aud.src=url;aud.currentTime=0;
- $('songname').textContent=song.name;$('songtime').textContent='';$('songbrk').style.display='flex';$('songplay').hidden=true;
- try{await aud.play()}catch(e){$('songplay').hidden=false}
- return true}
-function endBreak(){if(!onBreak)return;onBreak=false;try{aud.pause()}catch(e){}try{if(ytP){ytP.destroy();ytP=null}}catch(e){}$('ytbox').style.display='none';$('ytbox').innerHTML='';$('songbrk').style.display='none';nextAt=active()+mins*60;
- 
- try{render()}catch(e){}}
-$('songplay').onclick=()=>{aud.play().then(()=>{$('songplay').hidden=true}).catch(()=>{})};
-$('songskip').onclick=endBreak;
-window.songCmd=t=>{if(!onBreak)return false;
- const yt=ytP&&ytP.pauseVideo;
- if(/skip|stop (the )?song|back to (study|studying)|end (the )?song|next|done|resume studying|keep studying/.test(t)){endBreak();return true}
- if(/pause/.test(t)){yt?ytP.pauseVideo():aud.pause();return true}
- if(/again|replay|restart|start over|from the (top|beginning)/.test(t)){if(yt){ytP.seekTo(0);ytP.playVideo()}else{aud.currentTime=0;aud.play()}return true}
- if(/play|resume|unpause|keep (going|playing)/.test(t)){yt?ytP.playVideo():aud.play();return true}
- if(/louder|volume up/.test(t)){if(yt)ytP.setVolume(Math.min(100,ytP.getVolume()+20));else aud.volume=Math.min(1,aud.volume+0.2);return true}
- if(/quieter|softer|volume down/.test(t)){if(yt)ytP.setVolume(Math.max(10,ytP.getVolume()-20));else aud.volume=Math.max(0.1,aud.volume-0.2);return true}
- return true};
-window.songNow=async()=>{if(onBreak)return;const it=(typeof L!=='undefined')?L[i]:null;const ok=await startBreak();if(!ok){try{note('Add a song first: paste a YouTube link or pick a song file in settings under Song break.',true)}catch(e){}}};
-$('songnow').onclick=()=>window.songNow();aud.onended=endBreak;aud.onerror=endBreak;
+async function files(){try{const d=await db();return await new Promise(res=>{const q=d.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return[]}}
+async function addFiles(fs){const d=await db();const st=d.transaction('songs','readwrite').objectStore('songs');for(const f of fs)st.add({name:f.name.replace(/\.[^.]+$/,''),blob:f});return new Promise(r=>st.transaction.oncomplete=r)}
+async function delFile(id){const d=await db();d.transaction('songs','readwrite').objectStore('songs').delete(id)}
+const yts=()=>{try{return JSON.parse(ls.get('bassnotes-ytsongs','[]'))}catch(e){return[]}};
+const setYts=l=>ls.set('bassnotes-ytsongs',JSON.stringify(l));
+const order=()=>{try{return JSON.parse(ls.get('bassnotes-songorder','[]'))}catch(e){return[]}};
+function ytId(u){const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
+async function songs(){const f=await files(),y=yts();const items=[...y.map(x=>({key:'y:'+x.id,name:x.n,y:x})),...f.map(x=>({key:'f:'+x.id,name:x.name+' (this device)',f:x}))];const o=order();items.sort((a,b)=>{const ia=o.indexOf(a.key),ib=o.indexOf(b.key);return (ia<0?1e9:ia)-(ib<0?1e9:ib)});return items}
+let dragging=false;
+async function paint(){if(dragging)return;const it=await songs();$('sempty').style.display=it.length?'none':'';const box=$('slist');box.innerHTML='';
+ it.forEach(x=>{const r=document.createElement('div');r.dataset.key=x.key;r.style.cssText='display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:rgba(127,127,127,.15)';
+  r.innerHTML='<span class="h" style="font-size:26px;cursor:grab;padding:0 8px;user-select:none;touch-action:none">≡</span><span style="flex:1;word-break:break-word;font-size:17px"></span><button type="button" aria-label="Remove" style="font-size:18px">✕</button>';
+  r.children[1].textContent=x.name;
+  r.children[2].onclick=async()=>{if(x.y)setYts(yts().filter(z=>z.id!==x.y.id));else await delFile(x.f.id);paint()};
+  dragify(r);box.appendChild(r)});
+ $('msongs2').textContent='🎵 My songs ('+it.length+')';$('hsongs').textContent='🎵 My songs ('+it.length+')'}
+function saveOrder(){ls.set('bassnotes-songorder',JSON.stringify([...$('slist').children].map(c=>c.dataset.key)))}
+function dragify(row){const h=row.querySelector('.h');h.onpointerdown=e=>{e.preventDefault();dragging=true;row.style.opacity='.6';
+ const mv=ev=>{const sib=[...$('slist').children].filter(c=>c!==row);const nx=sib.find(c=>{const b=c.getBoundingClientRect();return ev.clientY<b.top+b.height/2});$('slist').insertBefore(row,nx||null)};
+ const up=()=>{row.style.opacity='';dragging=false;document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);saveOrder()};
+ document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)}}
+function openP(){$('songp').style.display='block';paint()}function closeP(){$('songp').style.display='none'}
+$('hsongs').onclick=openP;$('msongs2').onclick=openP;
+['navBack','navHome'].forEach(id=>{const b=$(id);if(b)b.addEventListener('click',e=>{if($('songp').style.display==='block'){closeP();if(id==='navBack')e.stopImmediatePropagation()}},true)});
+$('ytadd').onclick=()=>{const id=ytId($('ytin').value);if(!id){$('ytin').style.outline='2px solid #e55';$('ytin').value='';$('ytin').placeholder='That was not a YouTube link. In YouTube tap Share, then Copy link.';return}$('ytin').style.outline='';
+ const l=yts();if(!l.some(z=>z.id===id)){l.push({id,n:'Loading song name...'});setYts(l)}$('ytin').value='';paint();
+ const fix=n=>{const l=yts();const x=l.find(z=>z.id===id);if(x&&/^Loading/.test(x.n)){x.n=n;setYts(l);paint()}};
+ fetch('https://noembed.com/embed?url=https://youtu.be/'+id).then(r=>r.json()).then(j=>fix((j&&j.title)||'YouTube song')).catch(()=>fix('YouTube song'))};
+$('maddb').onclick=()=>$('mfile').click();
+$('mfile').onchange=async()=>{const f=[...$('mfile').files];if(f.length){await addFiles(f);$('mfile').value='';paint()}};
+let mins=+ls.get('okay-songmins','0')||0;$('mpick').value=String(mins);
+$('mpick').onchange=()=>{mins=+$('mpick').value;ls.set('okay-songmins',String(mins));nextAt=null};
+window.addEventListener('storage',paint);paint();
+// keep song list fresh after account sync
+setInterval(()=>{const k=ls.get('bassnotes-ytsongs','')+ls.get('bassnotes-songorder','');if(k!==window.__sk){window.__sk=k;paint()}},2000);
+// hide Back/Home on the home screen, where they do nothing
+setInterval(()=>{const n=$('nav');if(!n)return;const onHome=!$('home').hidden&&$('addp').hidden&&$('acct').hidden&&$('songp').style.display!=='block';n.style.display=onHome?'none':''},300);
+// break player
+let nextAt=null,onBreak=false,url=null,ytP=null;const aud=$('songaud');
+const active=()=>{try{return sess.active}catch(e){return 0}};
+function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player)return res();const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res()};if(!document.getElementById('ytapi')){const t=document.createElement('script');t.id='ytapi';t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t)}})}
+async function startBreak(){let list=await songs();if(!navigator.onLine)list=list.filter(x=>x.f);if(!list.length){nextAt=active()+mins*60;return false}
+ const k=(+ls.get('okay-songidx','0')||0)%list.length;ls.set('okay-songidx',String(k+1));const pick=list[k];
+ onBreak=true;try{speechSynthesis.cancel()}catch(e){}$('songname').textContent=pick.name.replace(' (this device)','');$('songtime').textContent='';$('songplay').hidden=true;$('songbrk').style.display='flex';
+ if(pick.y){await loadYT();$('ytbox').style.display='block';$('ytbox').innerHTML='<div id="ytp" style="width:100%;height:100%"></div>';
+  ytP=new YT.Player('ytp',{width:'100%',height:'100%',videoId:pick.y.id,playerVars:{autoplay:1,rel:0,playsinline:1},events:{onStateChange:e=>{if(e.data===0)endBreak()},onError:()=>endBreak()}});return true}
+ if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(pick.f.blob);aud.src=url;aud.currentTime=0;try{await aud.play()}catch(e){$('songplay').hidden=false}return true}
+function endBreak(){if(!onBreak)return;onBreak=false;try{aud.pause()}catch(e){}try{if(ytP){ytP.destroy();ytP=null}}catch(e){}$('ytbox').style.display='none';$('ytbox').innerHTML='';$('songbrk').style.display='none';nextAt=active()+mins*60;try{if($('home').hidden)render()}catch(e){}}
+$('songplay').onclick=()=>aud.play().then(()=>{$('songplay').hidden=true}).catch(()=>{});
+$('songskip').onclick=endBreak;aud.onended=endBreak;aud.onerror=endBreak;
 aud.ontimeupdate=()=>{if(!aud.duration)return;const r=Math.max(0,Math.round(aud.duration-aud.currentTime));$('songtime').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')+' left'};
+window.songCmd=t=>{if(!onBreak)return false;const y=ytP&&ytP.pauseVideo;
+ if(/skip|stop (the )?song|back to (study|studying)|end (the )?song|next|done|resume studying|keep studying/.test(t)){endBreak();return true}
+ if(/pause/.test(t)){y?ytP.pauseVideo():aud.pause();return true}
+ if(/again|replay|restart|start over|from the (top|beginning)/.test(t)){if(y){ytP.seekTo(0);ytP.playVideo()}else{aud.currentTime=0;aud.play()}return true}
+ if(/play|resume|unpause|keep (going|playing)/.test(t)){y?ytP.playVideo():aud.play();return true}
+ if(/louder|volume up/.test(t)){if(y)ytP.setVolume(Math.min(100,ytP.getVolume()+20));else aud.volume=Math.min(1,aud.volume+0.2);return true}
+ if(/quieter|softer|volume down/.test(t)){if(y)ytP.setVolume(Math.max(10,ytP.getVolume()-20));else aud.volume=Math.max(0.1,aud.volume-0.2);return true}
+ return true};
+window.songNow=async()=>{if(onBreak)return;if(!(await startBreak()))openP()};
+$('songnow').onclick=()=>window.songNow();
 const orig=window.render;
 window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextAt=active()+mins*60;const it=(typeof L!=='undefined'&&typeof i!=='undefined')?L[i]:null;
  if(active()>=nextAt&&!(it&&(it.t==='q'||it.t==='cq'))){nextAt=Infinity;startBreak().then(ok=>{if(!ok)orig.call(this,talk)});return}}
  return orig.apply(this,arguments)};
 })();
+
 </script>
 </body>
 </html>
