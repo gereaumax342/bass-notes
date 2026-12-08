@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Okay Study: Hands-Free Audio Lessons and Voice Flashcards</title>
-<meta name="description" content="Okay Study is a free hands-free audio study app. It reads your class notes out loud one line at a time, quizzes you by voice, and waits until you say okay. Study by ear while you walk, drive or work out.">
+<meta name="description" content="Okay Study is a hands-free audio study app ($19.99 for 6 months). It reads your class notes out loud one line at a time, quizzes you by voice, and waits until you say okay. Study by ear while you walk, drive or work out.">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -706,5 +706,81 @@ window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextA
 })();
 
 </script>
+<!-- Okay Study is locked down like LockIn (Max, Dec 8): one-time access codes, $19.99, one person, up to 2 devices.
+     The server (lockinstudy.vercel.app/api/util) enforces every rule; this only asks it and shows the Unlock screen. -->
+<style>
+#okLock{position:fixed;inset:0;z-index:300;background:var(--bg);overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+#okLock[hidden]{display:none}
+#okLock .c{width:min(460px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
+#okLock h2{margin:0;font:800 30px/1.1 var(--display)}
+#okLock p{margin:0;color:var(--muted)}
+#okLock input{font:800 22px ui-monospace,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%;box-sizing:border-box}
+#okLock .b{min-height:58px;border-radius:16px;font:700 20px var(--display);border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+#okLock .g{background:var(--accent);color:var(--accent-ink);border:0}
+#okLock .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#okLock .two a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;border:2px solid var(--line);color:var(--ink);text-decoration:none;font:700 17px var(--display)}
+#okLock .buy{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;text-align:left}
+#okLock .buy ul{margin:0;padding:0;list-style:none;font-size:15px;color:var(--muted)}
+#okLock .m{min-height:1.4em;font-weight:700}
+#okLock .m.bad{color:#e11d48}#okLock .m.ok{color:var(--accent)}
+</style>
+<div id="okLock" hidden role="dialog" aria-label="Unlock Okay Study"><div class="c">
+  <div style="font-size:48px;line-height:1">🐟🔑</div>
+  <h2>Unlock Okay Study</h2>
+  <p id="okLwhy">Okay Study takes an access code. Sign in with your LockIn Study login, then type your code.</p>
+  <button class="b g" id="okLsign" hidden>Sign in first</button>
+  <div id="okLform" hidden style="display:flex;flex-direction:column;gap:8px">
+    <input id="okLcode" placeholder="OKAY-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your code">
+    <button class="b g" id="okLgo">Unlock</button>
+  </div>
+  <p class="m" id="okLmsg"></p>
+  <div class="buy"><div><b style="font:800 30px var(--display)">$19.99</b> · 6 months of Okay Study</div>
+    <ul><li>✅ Every lesson, hands-free, by voice</li><li>🔒 One code, one person, up to 2 devices</li><li>⏳ Use it within 7 days, then 6 months start the day you unlock</li></ul>
+    <button class="b g" id="okLbuy">💳 Buy now by card · $19.99</button>
+    <div class="two"><a href="sms:+12624209494?&body=Hey%20Max%2C%20I%20want%20an%20Okay%20Study%20code.%20My%20email%20is%20">💬 Text Max</a><a href="mailto:gereaumax342@gmail.com?subject=Okay%20Study%20code&body=Hey%20Max%2C%20I%20want%20an%20Okay%20Study%20code.%20My%20email%20is%20">✉️ Email Max</a></div>
+    <p style="font-size:14px;user-select:all">262-420-9494 · gereaumax342@gmail.com</p>
+  </div>
+</div></div>
+<script>
+(function(){
+  var API='https://lockinstudy.vercel.app',L=document.getElementById('okLock'),msg=document.getElementById('okLmsg'),inp=document.getElementById('okLcode');
+  function el(i){return document.getElementById(i)}
+  function dev(){try{var d=localStorage.getItem('okay-device');if(!d){var b=new Uint8Array(9);crypto.getRandomValues(b);d=Array.prototype.map.call(b,function(x){return('0'+x.toString(16)).slice(-2)}).join('');localStorage.setItem('okay-device',d)}return d}catch(e){return''}}
+  async function token(){try{if(typeof SB==='undefined'||!SB)return null;var r=await SB.auth.getSession();var s=r&&r.data&&r.data.session;return s&&!s.user.is_anonymous?s.access_token:null}catch(e){return null}}
+  function keep(a){try{localStorage.setItem('okay-access',JSON.stringify({a:a,at:Date.now()}))}catch(e){}}
+  function kept(){try{var x=JSON.parse(localStorage.getItem('okay-access')||'null');return !!(x&&x.a&&Date.now()-x.at<7*864e5)}catch(e){return false}}
+  function lock(on,why,t){L.hidden=!on;if(!on)return;el('okLwhy').textContent=why||'Okay Study takes an access code. Sign in with your LockIn Study login, then type your code.';el('okLsign').hidden=!!t;el('okLform').hidden=!t;el('okLform').style.display=t?'flex':'none'}
+  async function check(){
+    var t=await token();
+    if(!t){lock(true,'',null);return false}
+    try{var r=await fetch(API+'/api/util/seat',{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({device:dev(),product:'okay'})});var j=await r.json();if(!r.ok)throw 0;
+      keep(!!j.active);
+      if(j.active){lock(false);return true}
+      lock(true,j.full?(j.message||'Your code is already on 2 devices. Text Max to move it here.'):'',t);return false
+    }catch(e){if(kept()){lock(false);return true}lock(true,'You are offline. Connect once to check your code, then Okay Study works offline for a week at a time.',t);return false}
+  }
+  el('okLsign').onclick=function(){var a=el('acct');if(a){a.style.zIndex='400';a.hidden=false;try{paintAcct()}catch(e){}}};
+  inp.addEventListener('input',function(){var n=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16);inp.value=(n.match(/.{1,4}/g)||[]).join('-')});
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+  el('okLgo').onclick=go;
+  async function go(){var c=inp.value;if(c.replace(/-/g,'').length!==16){msg.className='m bad';msg.textContent='Codes look like OKAY-XXXX-XXXX-XXXX.';return}
+    var t=await token();if(!t){lock(true,'',null);return}
+    msg.className='m';msg.textContent='Checking your code…';
+    try{var r=await fetch(API+'/api/util/redeem',{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({code:c,device:dev()})});var j=await r.json();
+      if(!j.ok){msg.className='m bad';msg.textContent=j.message||'That code did not work.';return}
+      msg.className='m ok';msg.textContent='✅ Unlocked through '+new Date(j.until).toLocaleDateString()+'. Have fun.';setTimeout(check,1200)
+    }catch(e){msg.className='m bad';msg.textContent='No connection. Try again when you are online.'}}
+  el('okLbuy').onclick=async function(){var t=await token();if(!t){el('okLsign').click();return}var b=el('okLbuy');b.disabled=true;b.textContent='Opening checkout…';
+    try{var r=await fetch(API+'/api/checkout?code=okay',{method:'POST',headers:{Authorization:'Bearer '+t}});var j=await r.json();if(j.url){location.href=j.url;return}b.textContent=j.message||'Checkout did not open. Try again.'}catch(e){b.textContent='Checkout did not open. Try again.'}b.disabled=false};
+  async function bought(){var s=new URLSearchParams(location.search).get('bought');if(!s)return;try{history.replaceState(null,'',location.pathname)}catch(e){}
+    for(var i=0;i<8;i++){try{var r=await fetch(API+'/api/util/claim?session_id='+encodeURIComponent(s));var j=await r.json();if(j.ok){if(await check()){alertOk(j.code);return}}}catch(e){}await new Promise(function(ok){setTimeout(ok,2500)})}}
+  function alertOk(code){var d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:500;background:var(--accent);color:var(--accent-ink);padding:14px 18px;border-radius:14px;font-weight:700;max-width:90vw;text-align:center';d.textContent='✅ Paid and unlocked. Your code for your records: '+code;document.body.appendChild(d);setTimeout(function(){d.remove()},9000)}
+  // re-check when they sign in or out from the account panel
+  var last=null;setInterval(async function(){var t=await token();var now=!!t;if(now!==last){last=now;check()}},1500);
+  setInterval(function(){if(!document.hidden)check()},10*60*1000);
+  setTimeout(function(){check();bought()},600);
+})();
+</script>
+
 </body>
 </html>
