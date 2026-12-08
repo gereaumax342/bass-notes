@@ -75,7 +75,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 </style>
 </head>
 <body>
-<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="help" id="hhow">How the app works</button></div></div>
+<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="okay big" id="htalk">🎤 Talk to me (hands-free)</button><button class="help" id="hhow">How the app works</button></div></div>
 <div class="pocket" id="pocket" hidden>
 <p class="pline" id="pline"></p>
 <div class="phold"><div class="pbar" id="pbar"></div></div>
@@ -426,7 +426,18 @@ $('voice').onclick=()=>{speak=!speak;
   if(speak&&!('speechSynthesis'in window)){speak=false;note('This browser cannot read aloud. Use the buttons.')}
   $('voice').setAttribute('aria-pressed',speak);$('voice').textContent='Read aloud: '+(speak?'on':'off');
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
-function heard(t){const it=L[i];
+function heard(t){t=t.toLowerCase();
+  const NUM={one:1,two:2,three:3,four:4,five:5,six:6,'1':1,'2':2,'3':3,'4':4,'5':5,'6':6,first:1,second:2,third:3};
+  if(!$('home').hidden){const w=t.split(/\s+/).map(x=>NUM[x]).find(Boolean);const bs=[...$('hlist').children];if(w&&bs[w-1]){bs[w-1].onclick();return}if(/how|tutorial/.test(t)){$('hhow').onclick();return}speak=true;say(homeSpeech());return}
+  if(/\b(options|menu|commands|what can i say)\b/.test(t)){speak=true;say('You can say: okay, go back, help me, example, break it down, I don\'t know, skip, faster, slower, change voice, auto on, auto off, where am I, pocket mode, stop, or home.');return}
+  if(/\b(home|main menu|change lesson|other lesson)\b/.test(t)){showHome();speak=true;say(homeSpeech());return}
+  if(/change voice|next voice|different voice/.test(t)){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(vs.length){const k=vs.findIndex(v=>v.name===(bestVoice()||{}).name);vName=vs[(k+1)%vs.length].name;try{localStorage.setItem('okay-voice',vName)}catch(x){}try{$('vpick').value=vName}catch(x){}say('This is my new voice.')}return}
+  if(/auto (on|next)|keep going|hands free/.test(t)){autoNext=5;try{localStorage.setItem('okay-auto','5');$('apick').value='5'}catch(x){}say('Auto on. I will move on after 5 seconds.');return}
+  if(/auto off|wait for me/.test(t)){autoNext=0;try{localStorage.setItem('okay-auto','0');$('apick').value='0'}catch(x){}say('Auto off. I will wait for you.');return}
+  if(/pocket/.test(t)){try{$('pk').click()}catch(x){}return}
+  return heard0(t)}
+function homeSpeech(){const bs=[...$('hlist').children].map((b,n)=>'say '+(n+1)+' for '+b.textContent);return 'What do you want to study? '+bs.join('. ')+'.'}
+function heard0(t){const it=L[i];
   if(drill&&!drill.open&&!/^(okay|ok|go back|back|stop|again)$/.test(t.trim())&&drillHeard(t))return;
   if(suggesting){if(/\byes\b/.test(t)){const b=$('choices').children[0];if(b)b.onclick();return}if(/\bno\b/.test(t)){const b=$('choices').children[1];if(b)b.onclick();return}}
   if(/skip/.test(t))return skip();if(/who/.test(t)&&!/which/.test(t))return who();
@@ -508,7 +519,7 @@ let seen=false;try{seen=!!localStorage.getItem('bassnotes-seen')}catch(e){}if(is
 function showHome(){const L2=$('hlist');L2.innerHTML='';const skip=[TUT.title,WHY.title,DEMO.title];const names=Object.keys(lessons).filter(n=>!skip.includes(n));names.sort((a,b)=>(b===FIN3.title)-(a===FIN3.title));
 for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n)};L2.appendChild(b)}
 $('home').hidden=false}
-$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
+$('htalk').onclick=()=>{speak=true;try{if(!listening)toggleMic()}catch(e){}say(homeSpeech())};$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
 try{const hdr=document.querySelector('header');const hb=document.createElement('button');hb.id='homeBtn';hb.className='small';hb.textContent='Home';hb.onclick=showHome;hdr.appendChild(hb)}catch(e){}
 showHome();
 </script>
