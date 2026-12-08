@@ -55,7 +55,7 @@ button[data-say].okay::after{opacity:.95}
 .status{margin:0;font-size:14px;color:var(--muted);min-height:1.4em}.status.on{color:var(--accent);font-weight:700}
 .hf{background:var(--panel);border:2px solid var(--accent);color:var(--accent);border-radius:14px;padding:14px 6px;font-family:var(--display);font-weight:700;font-size:16px}.hf[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .pocket{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pocket[hidden]{display:none}
-.pline{color:#3a3a3a;font-family:var(--display);font-size:20px;text-align:center;margin:0;max-width:420px}.phint{color:#2e2e2e;font-size:13px;text-align:center;margin:0}
+.pline{color:#c9d4d0;font-family:var(--display);font-size:clamp(24px,7vw,44px);line-height:1.25;text-align:center;margin:0;max-width:420px}.phint{color:#2e2e2e;font-size:13px;text-align:center;margin:0}
 .phold{width:160px;height:6px;background:#161616;border-radius:3px;overflow:hidden}.pbar{height:100%;width:0;background:#3a3a3a}
 .welcome{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;align-items:center;justify-content:center;padding:16px}.welcome[hidden]{display:none}
 .wbox{max-width:420px;width:100%;display:flex;flex-direction:column;gap:6px}.wbox h2{font-family:var(--display);font-size:30px;margin:0;line-height:1.1;text-wrap:balance}.wbox ol{font-size:19px;padding-left:24px;display:flex;flex-direction:column;gap:8px}
@@ -112,6 +112,14 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 .app .big{min-height:0;padding:12px 8px}
 .app .hf{padding:10px 6px}
 .app .status,.app .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app{gap:8px!important}
+.app .card{flex:1 1 0!important;min-height:120px!important;padding:14px!important;gap:8px!important}
+.app .card .choices button{font-size:inherit;padding:8px 10px}
+.app .okay{flex:0 0 auto!important;min-height:60px!important;max-height:90px!important;font-size:34px!important;padding:10px!important}
+.app .okay::after,.app .big::after,.app .hf::after{display:none!important}
+#songnow{margin-top:0!important}
+@media (max-height:760px){.app .note{display:none}.app #songnow{display:none}}
+.app .big{padding:10px 8px!important;font-size:20px!important}.app details.more:not([open]){flex:none;padding:6px 16px}
 </style>
 <script src="https://lockinstudy.vercel.app/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -125,7 +133,7 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <button class="okay big" id="ain">Sign in</button><button class="help" id="aup">Create account</button></div>
 <button class="help" id="aout" hidden>Sign out</button><button class="help" id="aclose">Back</button></div></div>
 <div class="pocket" id="pocket" hidden>
-<p class="pline" id="pline"></p>
+<p class="pline" id="pline"></p><p class="phint" id="pheard" style="color:#7d8a86;font-size:17px;font-style:italic"></p>
 <div class="phold"><div class="pbar" id="pbar"></div></div>
 <p class="phint">Pocket mode. Screen stays on. Touches are ignored.<br>Press and hold anywhere for 2 seconds to unlock.</p>
 </div>
@@ -263,7 +271,7 @@ MY NOTES:
 <paste your notes here>`;
 const $=id=>document.getElementById(id);
 let talking=false,t1=null,t2=null,lessons={},cur='',L=[],base=0,marks=[],chapters=[],i=0,shown=false,speak=false,rec=null,listening=false;
-let qmode=true,rate=0.95,stats={},drill=null,againAt=-1,againN=0,restarts={};
+let qmode=true,rate=1.0,stats={},drill=null,againAt=-1,againN=0,restarts={};
 let mode='learn',drive=false,H={q:{},left:0},sig={},skipFrom=-1,goBackTo=-1,missed=[],lat=[],latWarned={},tShown=Date.now(),sess={fast:0,active:0},scope=null,suggesting=false;
 const now=()=>Date.now();
 function saveH(){try{localStorage.setItem('bassnotes-hist-'+cur,JSON.stringify(H))}catch(e){}}
@@ -293,12 +301,13 @@ function chapterOf(n){let c=chapters[0]||[0,'Lesson'];for(const ch of chapters)i
 function chName(x){return x}
 function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m'){const left=chapters.filter(c=>c[0]>i).length;return "You're at "+it.x+" percent."+(it.x>=50&&it.x<100&&left?' '+left+' chapter'+(left>1?'s':'')+' left.':'')}
   if(it.t==='q'&&it.o)return it.x+' '+it.o.map((o,n)=>'ABCD'[n]+': '+o).join('. ');return it.x}
-function bestVoice(){try{if(vName){const m=speechSynthesis.getVoices().find(v=>v.name===vName);if(m)return m}const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/samantha|ava|zoe|evan|nathan|aaron|nicky/i.test(n))x+=15;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
+try{if(!localStorage.getItem('okay-voice-v2')){localStorage.removeItem('okay-voice');localStorage.setItem('okay-voice-v2','1');if(typeof vName!=='undefined')vName=''}}catch(e){}
+function bestVoice(){try{if(vName){const m=speechSynthesis.getVoices().find(v=>v.name===vName);if(m)return m}const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/\bmale\b|aaron|arthur|daniel|evan|nathan|\btom\b|alex\b|oliver|gordon|rishi|guy|andrew|brian|christopher|eric|roger|davis|jason|tony|ryan|steffan|thomas/i.test(n))x+=45;if(/female|samantha|ava|zoe|nicky|allison|susan|karen|moira|tessa|victoria|serena|kate|fiona|jenny|aria|emma|michelle|zira|hazel|libby|sonia|catherine|karen/i.test(n))x-=30;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
 let vName='',autoNext=0,aT=null,vol=0.8,asleep=false;try{const v=+localStorage.getItem('okay-vol');if(v>0&&v<=1)vol=v}catch(e){}
 try{vName=localStorage.getItem('okay-voice')||'';autoNext=+localStorage.getItem('okay-auto')||0}catch(e){}
 function fillVoices(){const sel=$('vpick');if(!sel||!('speechSynthesis'in window))return;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));sel.innerHTML='<option value="">Voice: best on this phone</option>'+vs.map(v=>'<option>'+v.name.replace(/</g,'')+'</option>').join('');sel.value=vName}
 try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}
-function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.volume=vol;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet();clearTimeout(aT);if(autoNext>0&&!drill&&L[i]&&!isQ(L[i]))aT=setTimeout(()=>{if(!talking)okay()},autoNext*1000)};speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.pitch=0.95;u.volume=vol;u.onstart=()=>{talking=true;if(window.IOSV&&listening&&rec){try{rec.abort()}catch(x){}}};u.onend=u.onerror=()=>{talking=false;if(window.IOSV&&listening&&rec){setTimeout(()=>{try{rec.start()}catch(x){}},150)}quiet();clearTimeout(aT);if(autoNext>0&&!drill&&L[i]&&!isQ(L[i]))aT=setTimeout(()=>{if(!talking)okay()},autoNext*1000)};speechSynthesis.speak(u)}catch(e){}}
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
 function note(m,aloud){$('note').textContent=m;if(aloud)say(m)}
 function open(name,keepSpot=true){
@@ -472,6 +481,7 @@ $('voice').onclick=()=>{speak=!speak;
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
 function heard(t){t=t.toLowerCase();
   if(asleep){if(/start listening|wake up|listen again|i'?m back/.test(t)){asleep=false;speak=true;say('I am listening again.')}return}
+  if(!/what can i say/.test(t)&&/\b(what|huh|pardon|come again|repeat|say (that|it) again|one more time|didn'?t (hear|catch)|again)\b/.test(t)&&$('home').hidden){speak=true;again();return}
   if(window.songCmd&&window.songCmd(t))return;
   if(/play (a |me a |my |some )?(song|music)|song (now|break)|music break/.test(t)&&window.songNow){window.songNow();return}
   if(/stop listening|mute|don'?t listen|go to sleep/.test(t)){asleep=true;try{speechSynthesis.cancel()}catch(x){}clearTimeout(aT);note('Not listening. Say start listening to wake me.',true);return}
@@ -499,23 +509,23 @@ function heard0(t){const it=L[i];
   else if(/break it down|simpler/.test(t))extra('s','breakdown');else if(/example/.test(t))extra('e','example');
   else if(/key drill|keys/.test(t))startDrill();else if(/slower/.test(t))speed(-0.1);else if(/faster/.test(t))speed(0.1);
   else if(/teach me first/.test(t))idk();else if(/again|repeat/.test(t))again();else if(/back/.test(t))goBack();else if(/\bhelp\b/.test(t))helpMe();else if(/where/.test(t))where();else if(/stop/.test(t))stop();
-  else if(/\b(okay|ok|next|got it)\b/.test(t))okay()}
-let lastHeardAt=0,gotAny=false,micFails=0;
-function lisShow(on,txt){const b=$('lis');if(!b)return;b.classList.toggle('on',on);$('lisT').textContent=on?'Listening…':'Mic off';if(txt!==undefined)$('heardT').textContent=txt?'Heard: "'+txt+'"':''}
+  else okay()}
+window.IOSV=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let lastHeardAt=0,gotAny=false,micFails=0;
+function lisShow(on,txt){const b=$('lis');if(!b)return;b.classList.toggle('on',on);$('lisT').textContent=on?'Listening…':'Mic off';if(txt!==undefined){$('heardT').textContent=txt?'Heard: "'+txt+'"':'';const ph=$('pheard');if(ph)ph.textContent=txt?'Heard: "'+txt+'"':(on?'Listening…':'')}}
 function startRec(){try{rec.start()}catch(e){}}
 function toggleMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){note('Voice is not available in this browser. Open the link in Safari or Chrome.');return}
   if(listening){listening=false;try{rec.stop()}catch(e){}lisShow(false,'');upd();return}
-  try{rec=new SR();const ios=/iP(hone|ad|od)/.test(navigator.userAgent);rec.continuous=!ios;rec.interimResults=true;rec.lang='en-US';
+  try{rec=new SR();const ios=/iP(hone|ad|od)/.test(navigator.userAgent);rec.continuous=true;rec.interimResults=true;rec.lang='en-US';
     rec.onstart=()=>{lisShow(true)};rec.onaudiostart=()=>{lisShow(true)};
     rec.onresult=e=>{gotAny=true;micFails=0;const r=e.results[e.results.length-1];const t=r[0].transcript.toLowerCase().trim();lisShow(true,t);
       const idx=e.results.length-1+(r.isFinal?1000:0);
-      const cmd=/\b(okay|ok|next|got it|back|help|again|repeat|slower|faster|stop|where|example|simpler|keys)\b/.test(t);
-      if(!r.isFinal&&!cmd)return;if(Date.now()-lastHeardAt<1200)return;
+      const cmd=/\b(okay|ok|k|kay|okey|o\.?k\.?|alright|all right|yeah|yep|yes|sure|cool|go|next|got it|back|help|again|repeat|what|huh|slower|faster|stop|where|example|simpler|keys)\b/.test(t);
+      if(!r.isFinal&&!cmd)return;if(Date.now()-lastHeardAt<900)return;
       lastHeardAt=Date.now();if(talking){try{speechSynthesis.cancel()}catch(x){}talking=false}quiet();heard(t)};
     rec.onerror=ev=>{const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed'){listening=false;lisShow(false,'');upd();note('Mic blocked. iPhone: Settings > Safari > Microphone > Allow, and Settings > Siri > turn on Siri (Safari uses it for speech). Or open the link in Safari instead of the home-screen icon.')}else if(c&&c!=='no-speech'&&c!=='aborted'){note('Mic problem: '+c+'. Still trying…')}};
-    rec.onend=()=>{if(!listening){lisShow(false);return}if(!gotAny)micFails++;if(micFails>8){listening=false;lisShow(false,'');upd();note('The mic never heard anything. Open the link in Safari (not the home-screen icon) and try again.');return}setTimeout(startRec,250)};
+    rec.onend=()=>{if(!listening){lisShow(false);return}if(window.IOSV&&talking)return;if(!gotAny)micFails++;if(micFails>8){listening=false;lisShow(false,'');upd();note('The mic never heard anything. Open the link in Safari (not the home-screen icon) and try again.');return}setTimeout(startRec,0)};
     gotAny=false;micFails=0;rec.start();listening=true;lisShow(true,'');note('Mic on. Say "okay" anytime, even while it talks.')}catch(e){listening=false;lisShow(false,'');note('Voice could not start: '+e.message)}
   upd()}
 function upd(){$('mic').setAttribute('aria-pressed',listening);$('mic').textContent='Voice commands: '+(listening?'on':'off');if(typeof setStatus==='function'&&L.length)setStatus()}
@@ -733,6 +743,7 @@ window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextA
 #okLock .buy ul{margin:0;padding:0;list-style:none;font-size:15px;color:var(--muted)}
 #okLock .m{min-height:1.4em;font-weight:700}
 #okLock .m.bad{color:#e11d48}#okLock .m.ok{color:var(--accent)}
+.app .big{padding:10px 8px!important;font-size:20px!important}.app details.more:not([open]){flex:none;padding:6px 16px}
 </style>
 <div id="okLock" hidden role="dialog" aria-label="Unlock Okay Study"><div class="c">
   <div style="font-size:48px;line-height:1">🐟🔑</div>
