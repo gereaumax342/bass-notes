@@ -180,6 +180,8 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 <select id="vpick" aria-label="Voice"><option value="">Voice: best on this phone</option></select>
 <select id="spick" aria-label="Talking speed"><option value="0.75">Talking speed: slow</option><option value="0.95">Talking speed: normal</option><option value="1.15">Talking speed: fast</option><option value="1.35">Talking speed: very fast</option></select>
 <select id="volpick" aria-label="App volume"><option value="1">App volume: 100%</option><option value="0.8">App volume: 80%</option><option value="0.6">App volume: 60%</option><option value="0.4">App volume: 40%</option></select>
+<select id="mpick" aria-label="Song break"><option value="0">Song break: off</option><option value="15">Song break: every 15 min</option><option value="20">Song break: every 20 min</option><option value="30">Song break: every 30 min</option></select>
+<button id="maddb" type="button">🎵 My break songs</button><input id="mfile" type="file" accept="audio/*" multiple hidden>
 <select id="apick" aria-label="Next line"><option value="0">Next line: when I say okay</option><option value="2">Next line: auto after 2 sec</option><option value="5">Next line: auto after 5 sec</option><option value="10">Next line: auto after 10 sec</option></select>
 </div>
 <div class="toggles" style="margin-top:10px">
@@ -604,5 +606,50 @@ $('amake').onclick=()=>{const raw=$('anotes').value.trim();if(!raw){$('amsg').te
   les={title:$('aname').value.trim()||('My lesson '+new Date().toLocaleDateString()),items}}}catch(e){$('amsg').textContent='Could not read that. Try plain notes.';return}
  lessons[les.title]=les;try{store()}catch(e){}$('addp').hidden=true;$('anotes').value='';$('aname').value='';$('home').hidden=true;try{$('welcome').hidden=true}catch(e){}open(les.title)};
 })();
-</script></body>
+</script><div id="songbrk" style="position:fixed;inset:0;z-index:9999;background:#0b1f2a;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">
+<div style="font-size:64px">🎵</div><div style="font-size:26px;font-weight:700">Song break</div>
+<div id="songname" style="font-size:20px;opacity:.9"></div><div id="songtime" style="font-size:16px;opacity:.7"></div>
+<button id="songplay" hidden style="font-size:22px;padding:16px 28px;border-radius:14px">▶ Play my song</button>
+<button id="songskip" style="font-size:18px;padding:12px 22px;border-radius:12px">Back to studying</button>
+<div style="font-size:14px;opacity:.6">Studying picks up right where you left off when the song ends.</div></div>
+<audio id="songaud" preload="none"></audio>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+function db(){return new Promise((res,rej)=>{const r=indexedDB.open('okay-music',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function all(){try{const d=await db();return await new Promise(res=>{const q=d.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return[]}}
+async function add(files){const d=await db();const st=d.transaction('songs','readwrite').objectStore('songs');for(const f of files)st.add({name:f.name.replace(/\.[^.]+$/,''),blob:f});return new Promise(r=>st.transaction.oncomplete=r)}
+async function clear(){const d=await db();d.transaction('songs','readwrite').objectStore('songs').clear()}
+let mins=0;try{mins=+localStorage.getItem('okay-songmins')||0}catch(e){}
+$('mpick').value=String(mins);
+$('mpick').onchange=()=>{mins=+$('mpick').value;try{localStorage.setItem('okay-songmins',String(mins))}catch(e){};nextAt=null;paintBtn()};
+async function paintBtn(){const n=(await all()).length;$('maddb').textContent='🎵 My break songs ('+n+')'}
+paintBtn();
+$('maddb').onclick=async()=>{const n=(await all()).length;if(n&&confirm('Start over with new break songs? OK = replace them, Cancel = add more.')){await clear();paintBtn()}$('mfile').click()};
+$('mfile').onchange=async()=>{const f=[...$('mfile').files];if(!f.length)return;await add(f);$('mfile').value='';paintBtn();try{note('Added '+f.length+' song'+(f.length>1?'s':'')+' for your study breaks. They stay saved on this device.',true)}catch(e){}};
+let nextAt=null,onBreak=false,url=null,micWas=false,spkWas=false;
+const aud=$('songaud');
+function active(){try{return sess.active}catch(e){return 0}}
+async function startBreak(){const list=await all();if(!list.length){nextAt=active()+mins*60;return false}
+ let k=0;try{k=(+localStorage.getItem('okay-songidx')||0)%list.length;localStorage.setItem('okay-songidx',String(k+1))}catch(e){}
+ const song=list[k];onBreak=true;try{speechSynthesis.cancel()}catch(e){}
+ try{micWas=listening;if(listening)toggleMic()}catch(e){}
+ if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(song.blob);aud.src=url;aud.currentTime=0;
+ $('songname').textContent=song.name;$('songtime').textContent='';$('songbrk').style.display='flex';$('songplay').hidden=true;
+ try{await aud.play()}catch(e){$('songplay').hidden=false}
+ return true}
+function endBreak(){if(!onBreak)return;onBreak=false;try{aud.pause()}catch(e){}$('songbrk').style.display='none';nextAt=active()+mins*60;
+ try{if(micWas&&!listening)toggleMic()}catch(e){}
+ try{render()}catch(e){}}
+$('songplay').onclick=()=>{aud.play().then(()=>{$('songplay').hidden=true}).catch(()=>{})};
+$('songskip').onclick=endBreak;aud.onended=endBreak;aud.onerror=endBreak;
+aud.ontimeupdate=()=>{if(!aud.duration)return;const r=Math.max(0,Math.round(aud.duration-aud.currentTime));$('songtime').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')+' left'};
+const orig=window.render;
+window.render=function(talk){if(onBreak)return;if(mins>0){if(nextAt===null)nextAt=active()+mins*60;const it=(typeof L!=='undefined'&&typeof i!=='undefined')?L[i]:null;
+ if(active()>=nextAt&&!(it&&(it.t==='q'||it.t==='cq'))){nextAt=Infinity;startBreak().then(ok=>{if(!ok)orig.call(this,talk)});return}}
+ return orig.apply(this,arguments)};
+})();
+</script>
+</body>
 </html>
