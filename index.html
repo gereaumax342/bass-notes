@@ -24,7 +24,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17p
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.app{max-width:640px;margin:0 auto;padding:16px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.app{max-width:none;width:100%;margin:0;padding:16px;height:100dvh;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
 header{display:flex;align-items:center;gap:12px}
 header h1{font-family:var(--display);font-size:26px;margin:0;line-height:1}
 header p{margin:2px 0 0;color:var(--muted);font-size:14px}
@@ -72,6 +72,17 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 #home .big{font-size:22px;padding:24px 18px;text-align:left;border-radius:18px;width:100%}
 #home .help{background:none;border:1px solid var(--line);color:var(--muted);padding:14px;border-radius:14px;font-size:16px}
 #homeBtn{margin-left:auto}
+html,body{overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+.app .card{flex:3 1 0;min-height:0;overflow:auto;justify-content:center}
+.app .okay{flex:2 1 0;min-height:80px;max-height:220px}
+.app .card .line,.app .card p{font-size:clamp(20px,2.6vw,38px)}
+details.more[open]{position:fixed;inset:0;z-index:40;overflow:auto;border-radius:0;padding:16px}
+details.more[open] summary{font-size:20px;padding:10px 0}
+details.more[open] summary::after{content:'  (tap to close)';font-weight:400;color:var(--muted)}
+#home .hb{max-width:none;height:100%;}
+#home{overflow:hidden}
+#home #hlist{flex:1;min-height:0;overflow:auto}
+#home .big{flex:none}
 </style>
 </head>
 <body>
@@ -530,6 +541,8 @@ $('home').hidden=false}
 $('htalk').onclick=()=>{speak=true;try{if(!listening)toggleMic()}catch(e){}say(homeSpeech())};$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
 try{const hdr=document.querySelector('header');const hb=document.createElement('button');hb.id='homeBtn';hb.className='small';hb.textContent='Home';hb.onclick=showHome;hdr.appendChild(hb)}catch(e){}
 showHome();
+window.addEventListener('pageshow',e=>{if(e.persisted)showHome()});
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>120000)showHome()});
 </script>
 </body>
 </html>
