@@ -480,6 +480,7 @@ $('voice').onclick=()=>{speak=!speak;
   $('voice').setAttribute('aria-pressed',speak);$('voice').textContent='Read aloud: '+(speak?'on':'off');
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
 function heard(t){t=t.toLowerCase();
+  if(typeof WAITSTART!=='undefined'&&WAITSTART&&$('home').hidden){if(/\b(start|ready|go|let'?s go|okay|ok|begin)\b/.test(t))beginStudy();else{speak=true;say('Say start when you are ready.')}return}
   if(asleep){if(/start listening|wake up|listen again|i'?m back/.test(t)){asleep=false;speak=true;say('I am listening again.')}return}
   if(!/what can i say/.test(t)&&/\b(what|huh|pardon|come again|repeat|say (that|it) again|one more time|didn'?t (hear|catch)|again)\b/.test(t)&&$('home').hidden){speak=true;again();return}
   if(window.songCmd&&window.songCmd(t))return;
@@ -591,8 +592,14 @@ open(first);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 let seen=false;try{seen=!!localStorage.getItem('bassnotes-seen')}catch(e){}if(isNew&&!seen)$('welcome').hidden=false;
 
+let WAITSTART=false;
+function readyWait(){WAITSTART=true;try{speechSynthesis.cancel()}catch(e){}clearTimeout(typeof aT!=='undefined'?aT:0);
+  $('kind').textContent='Ready';$('line').textContent='Get set. Put your phone away, then say "start" (or tap Start).';$('choices').innerHTML='';$('ans').hidden=true;$('okay').textContent='Start';
+  try{if(!listening)toggleMic()}catch(e){}speak=true;setTimeout(()=>say('Ready when you are. Say start.'),300)}
+function beginStudy(){if(!WAITSTART)return;WAITSTART=false;$('okay').textContent='Okay';speak=true;try{render(true)}catch(e){}}
+document.addEventListener('click',e=>{if(WAITSTART&&e.target&&e.target.id==='okay'){e.stopImmediatePropagation();e.preventDefault();beginStudy()}},true);
 function showHome(){const L2=$('hlist');L2.innerHTML='';const skip=[TUT.title,WHY.title,DEMO.title];const names=Object.keys(lessons).filter(n=>!skip.includes(n));names.sort((a,b)=>(b===FIN3.title)-(a===FIN3.title));
-for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.dataset.say=String(L2.children.length+1);b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n)};L2.appendChild(b)}
+for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.dataset.say=String(L2.children.length+1);b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n);readyWait()};L2.appendChild(b)}
 $('home').hidden=false}
 $('htalk').onclick=()=>{speak=true;try{if(!listening)toggleMic()}catch(e){}say(homeSpeech())};$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
 try{const hdr=document.querySelector('header');const hb=document.createElement('button');hb.id='homeBtn';hb.className='small';hb.textContent='Home';hb.onclick=showHome;hdr.appendChild(hb)}catch(e){}
