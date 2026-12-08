@@ -84,9 +84,17 @@ details.more[open] summary::after{content:'  (tap to close)';font-weight:400;col
 #home #hlist{flex:1;min-height:0;overflow:auto}
 #home .big{flex:none}
 </style>
+<script src="https://lockinstudy.vercel.app/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="okay big" id="htalk">🎤 Talk to me (hands-free)</button><button class="help" id="hhow">How the app works</button></div></div>
+<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="okay big" id="htalk">🎤 Talk to me (hands-free)</button><button class="help" id="hacct">👤 Account (same login as LockIn Study)</button><button class="help" id="hhow">How the app works</button></div></div>
+<div id="acct" hidden style="position:fixed;inset:0;z-index:60;background:var(--bg);padding:24px 16px;overflow:auto"><div style="max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:12px">
+<h2 style="font-family:var(--display);margin:0">Your account</h2>
+<p class="note" id="astatus">Use your LockIn Study login. Your progress, lessons and settings save to your account on every device.</p>
+<div id="aform" style="display:flex;flex-direction:column;gap:10px"><input id="aemail" type="email" autocomplete="email" placeholder="Email" style="font:inherit;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)"><input id="apass" type="password" autocomplete="current-password" placeholder="Password" style="font:inherit;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)">
+<button class="okay big" id="ain">Sign in</button><button class="help" id="aup">Create account</button></div>
+<button class="help" id="aout" hidden>Sign out</button><button class="help" id="aclose">Back</button></div></div>
 <div class="pocket" id="pocket" hidden>
 <p class="pline" id="pline"></p>
 <div class="phold"><div class="pbar" id="pbar"></div></div>
@@ -543,6 +551,19 @@ try{const hdr=document.querySelector('header');const hb=document.createElement('
 showHome();
 window.addEventListener('pageshow',e=>{if(e.persisted)showHome()});
 let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>120000)showHome()});
+
+// Accounts: shared with LockIn Study (same Supabase project). Okay Study data lives in the user's metadata under "okay".
+let SB=null,SBU=null,syncT=null;
+function okayKeys(){const o={};try{for(let k=0;k<localStorage.length;k++){const n=localStorage.key(k);if(/^(bassnotes-|okay-)/.test(n))o[n]=localStorage.getItem(n)}}catch(e){}return o}
+async function pushSync(){if(!SB||!SBU)return;try{let d=okayKeys();if(JSON.stringify(d).length>200000){delete d['bassnotes-lessons']}await SB.auth.updateUser({data:{okay:{t:Date.now(),d}}})}catch(e){}}
+function pullSync(meta){try{const r=meta&&meta.okay;if(!r||!r.d)return false;const lt=+localStorage.getItem('okay-synced')||0;if(r.t<=lt)return false;for(const k in r.d)localStorage.setItem(k,r.d[k]);localStorage.setItem('okay-synced',String(r.t));return true}catch(e){return false}}
+function paintAcct(){$('aform').hidden=!!SBU;$('aout').hidden=!SBU;$('astatus').textContent=SBU?('Signed in as '+(SBU.email||'you')+'. Your progress saves to your account.'):'Use your LockIn Study login. Your progress, lessons and settings save to your account on every device.';$('hacct').textContent=SBU?'👤 Signed in: '+(SBU.email||''):'👤 Account (same login as LockIn Study)'}
+async function initAcct(){try{const c=window.LOCKIN_CONFIG;if(!c||!window.supabase)return;SB=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'okay-auth',lock:async(n,t,fn)=>fn()}});const {data}=await SB.auth.getSession();if(data&&data.session&&!data.session.user.is_anonymous){SBU=data.session.user;if(pullSync(SBU.user_metadata))location.reload();}paintAcct();syncT=setInterval(pushSync,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden)pushSync()})}catch(e){}}
+$('hacct').onclick=()=>{$('acct').hidden=false;paintAcct()};$('aclose').onclick=()=>{$('acct').hidden=true};
+$('ain').onclick=async()=>{if(!SB){$('astatus').textContent='Accounts could not load. Check your internet and try again.';return}const {data,error}=await SB.auth.signInWithPassword({email:$('aemail').value.trim(),password:$('apass').value});if(error){$('astatus').textContent=error.message==='Invalid login credentials'?'That email and password do not match.':error.message;return}SBU=data.user;$('apass').value='';if(pullSync(SBU.user_metadata)){location.reload();return}await pushSync();paintAcct()};
+$('aup').onclick=async()=>{if(!SB)return;const {data,error}=await SB.auth.signUp({email:$('aemail').value.trim(),password:$('apass').value});if(error){$('astatus').textContent=error.message;return}$('apass').value='';if(data.session){SBU=data.user;await pushSync();paintAcct()}else $('astatus').textContent='Check your email to confirm, then come back and sign in. This also works for LockIn Study.'};
+$('aout').onclick=async()=>{await pushSync();await SB.auth.signOut();SBU=null;paintAcct()};
+initAcct();
 </script>
 </body>
 </html>
