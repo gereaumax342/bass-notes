@@ -236,7 +236,9 @@ function chapterOf(n){let c=chapters[0]||[0,'Lesson'];for(const ch of chapters)i
 function chName(x){return x}
 function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m'){const left=chapters.filter(c=>c[0]>i).length;return "You're at "+it.x+" percent."+(it.x>=50&&it.x<100&&left?' '+left+' chapter'+(left>1?'s':'')+' left.':'')}
   if(it.t==='q'&&it.o)return it.x+' '+it.o.map((o,n)=>'ABCD'[n]+': '+o).join('. ');return it.x}
-function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet()};speechSynthesis.speak(u)}catch(e){}}
+function bestVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/samantha|ava|zoe|evan|nathan|aaron|nicky/i.test(n))x+=15;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
+try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet()};speechSynthesis.speak(u)}catch(e){}}
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
 function note(m,aloud){$('note').textContent=m;if(aloud)say(m)}
 function open(name,keepSpot=true){
