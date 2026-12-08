@@ -130,6 +130,11 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <button id="slow">Slower</button><button id="fast">Faster</button><button id="where">Where am I</button>
 <button id="who">Who's who</button><button id="drill">Key drill</button>
 </div>
+<div class="pick" style="margin-top:10px">
+<select id="vpick" aria-label="Voice"><option value="">Voice: best on this phone</option></select>
+<select id="spick" aria-label="Talking speed"><option value="0.75">Talking speed: slow</option><option value="0.95">Talking speed: normal</option><option value="1.15">Talking speed: fast</option><option value="1.35">Talking speed: very fast</option></select>
+<select id="apick" aria-label="Next line"><option value="0">Next line: when I say okay</option><option value="2">Next line: auto after 2 sec</option><option value="5">Next line: auto after 5 sec</option><option value="10">Next line: auto after 10 sec</option></select>
+</div>
 <div class="toggles" style="margin-top:10px">
 <button id="voice" aria-pressed="false">Read aloud: off</button>
 <button id="mic" aria-pressed="false">Voice commands: off</button>
@@ -236,9 +241,12 @@ function chapterOf(n){let c=chapters[0]||[0,'Lesson'];for(const ch of chapters)i
 function chName(x){return x}
 function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m'){const left=chapters.filter(c=>c[0]>i).length;return "You're at "+it.x+" percent."+(it.x>=50&&it.x<100&&left?' '+left+' chapter'+(left>1?'s':'')+' left.':'')}
   if(it.t==='q'&&it.o)return it.x+' '+it.o.map((o,n)=>'ABCD'[n]+': '+o).join('. ');return it.x}
-function bestVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/samantha|ava|zoe|evan|nathan|aaron|nicky/i.test(n))x+=15;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
-try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
-function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet()};speechSynthesis.speak(u)}catch(e){}}
+function bestVoice(){try{if(vName){const m=speechSynthesis.getVoices().find(v=>v.name===vName);if(m)return m}const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/samantha|ava|zoe|evan|nathan|aaron|nicky/i.test(n))x+=15;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
+let vName='',autoNext=0,aT=null;
+try{vName=localStorage.getItem('okay-voice')||'';autoNext=+localStorage.getItem('okay-auto')||0}catch(e){}
+function fillVoices(){const sel=$('vpick');if(!sel||!('speechSynthesis'in window))return;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));sel.innerHTML='<option value="">Voice: best on this phone</option>'+vs.map(v=>'<option>'+v.name.replace(/</g,'')+'</option>').join('');sel.value=vName}
+try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}
+function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet();clearTimeout(aT);if(autoNext>0&&!drill&&L[i]&&!isQ(L[i]))aT=setTimeout(()=>{if(!talking)okay()},autoNext*1000)};speechSynthesis.speak(u)}catch(e){}}
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
 function note(m,aloud){$('note').textContent=m;if(aloud)say(m)}
 function open(name,keepSpot=true){
@@ -397,6 +405,10 @@ $('mode').onchange=e=>{mode=e.target.value;scope=null;open(cur);note(mode==='rev
 $('drive').onclick=()=>{drive=!drive;$('drive').setAttribute('aria-pressed',drive);$('drive').textContent='Driving mode: '+(drive?'on':'off');const sp=i;open(cur);if(mode==='learn'&&sp<L.length){i=Math.min(sp,L.length-1);render(false)}note(drive?'Driving mode: no mixed rounds, questions are announced first and never time out, and the app will not suggest switches. Turn on Read aloud and Voice commands, then put the phone down.':'Driving mode off.')};
 $('export').onclick=()=>{const log=JSON.stringify({lesson:cur,when:new Date().toISOString(),session:stats,hollowOkayRate:(stats.right+stats.wrong)?+(stats.wrong/(stats.right+stats.wrong)).toFixed(2):null,signals:sig,pace:+paceM().toFixed(2),history:H.q});const show=()=>{$('promptbox').value=log;$('promptbox').hidden=false;$('promptbox').select();$('addnote').textContent='Copy your log from the box.'};
   try{navigator.clipboard.writeText(log).then(()=>{$('addnote').textContent='Study log copied. No audio is ever recorded.'},show)}catch(e){show()}};
+fillVoices();$('spick').value=[0.75,0.95,1.15,1.35].reduce((a,b)=>Math.abs(b-rate)<Math.abs(a-rate)?b:a);$('apick').value=String(autoNext);
+$('vpick').onchange=e=>{vName=e.target.value;try{localStorage.setItem('okay-voice',vName)}catch(x){}say('This is how I sound now.')};
+$('spick').onchange=e=>{rate=+e.target.value;try{localStorage.setItem('bassnotes-rate',String(rate))}catch(x){}say('Talking at this speed now.')};
+$('apick').onchange=e=>{autoNext=+e.target.value;try{localStorage.setItem('okay-auto',String(autoNext))}catch(x){}note(autoNext?'Next line plays on its own after '+autoNext+' seconds. Questions still wait for you.':'Next line waits for you to say okay.',true)};
 $('idk').onclick=idk;$('drill').onclick=startDrill;$('slow').onclick=()=>speed(-0.1);$('fast').onclick=()=>speed(0.1);
 $('chapter').onchange=e=>{const v=+e.target.value;restarts[v]=(restarts[v]||0)+1;i=v;drill=null;render();sg().R++;checkFit();if(restarts[v]>=2&&!suggesting)note('Two restarts means switch. Don\'t repeat a third time: try the key drill or turn Question mode on.')};
 $('lesson').onchange=e=>{scope=null;mode='learn';$('mode').value='learn';open(e.target.value)};
