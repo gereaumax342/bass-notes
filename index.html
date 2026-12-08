@@ -65,9 +65,17 @@ summary{font-family:var(--display);font-weight:700;cursor:pointer}
 details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
 .small{padding:10px 14px}
 @media (max-width:400px){.row{grid-template-columns:repeat(2,1fr)}.pick{grid-template-columns:1fr}}
+#home{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:24px 16px}
+#home .hb{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#home h1{font-family:var(--display);font-size:34px;margin:8px 0 0}
+#home p{color:var(--muted);margin:0 0 6px;font-size:18px}
+#home .big{font-size:22px;padding:24px 18px;text-align:left;border-radius:18px;width:100%}
+#home .help{background:none;border:1px solid var(--line);color:var(--muted);padding:14px;border-radius:14px;font-size:16px}
+#homeBtn{margin-left:auto}
 </style>
 </head>
 <body>
+<div id="home"><div class="hb"><h1>Okay Study</h1><p>What do you want to study?</p><div id="hlist" style="display:flex;flex-direction:column;gap:12px"></div><button class="help" id="hhow">How the app works</button></div></div>
 <div class="pocket" id="pocket" hidden>
 <p class="pline" id="pline"></p>
 <div class="phold"><div class="pbar" id="pbar"></div></div>
@@ -424,7 +432,7 @@ function heard(t){const it=L[i];
   if(/skip/.test(t))return skip();if(/who/.test(t)&&!/which/.test(t))return who();
   if(!drill&&!shown&&it.t==='cq'){for(const c of it.set.cats)if([c.label].concat(c.accept||[]).some(a=>t.includes(a.toLowerCase())))return answer(c.label)}
   if(!drill&&!shown&&it.t==='q'&&it.o){const m=t.match(/\b([abcd])\b/);if(m&&it.o['abcd'.indexOf(m[1])])return answerOpt(it.o['abcd'.indexOf(m[1])])}
-  if(/don'?t know/.test(t))idk();else if(/exaggerate|crazier|crazy/.test(t))wild();else if(/compare|difference/.test(t))compare();
+  if(/\bhelp\b/.test(t))helpMe();else if(/don'?t know/.test(t))idk();else if(/exaggerate|crazier|crazy/.test(t))wild();else if(/compare|difference/.test(t))compare();
   else if(/break it down|simpler/.test(t))extra('s','breakdown');else if(/example/.test(t))extra('e','example');
   else if(/key drill|keys/.test(t))startDrill();else if(/slower/.test(t))speed(-0.1);else if(/faster/.test(t))speed(0.1);
   else if(/teach me first/.test(t))idk();else if(/again|repeat/.test(t))again();else if(/back/.test(t))goBack();else if(/\bhelp\b/.test(t))helpMe();else if(/where/.test(t))where();else if(/stop/.test(t))stop();
@@ -496,6 +504,13 @@ let first=TUT.title,isNew=true;try{const l=localStorage.getItem('bassnotes-last'
 open(first);
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 let seen=false;try{seen=!!localStorage.getItem('bassnotes-seen')}catch(e){}if(isNew&&!seen)$('welcome').hidden=false;
+
+function showHome(){const L2=$('hlist');L2.innerHTML='';const skip=[TUT.title,WHY.title,DEMO.title];const names=Object.keys(lessons).filter(n=>!skip.includes(n));names.sort((a,b)=>(b===FIN3.title)-(a===FIN3.title));
+for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n)};L2.appendChild(b)}
+$('home').hidden=false}
+$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
+try{const hdr=document.querySelector('header');const hb=document.createElement('button');hb.id='homeBtn';hb.className='small';hb.textContent='Home';hb.onclick=showHome;hdr.appendChild(hb)}catch(e){}
+showHome();
 </script>
 </body>
 </html>
