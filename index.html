@@ -518,8 +518,13 @@ function toggleMic(){
   if(!SR){note('Voice is not available in this browser. Open the link in Safari or Chrome.');return}
   if(listening){listening=false;try{rec.stop()}catch(e){}lisShow(false,'');upd();return}
   try{rec=new SR();const ios=/iP(hone|ad|od)/.test(navigator.userAgent);rec.continuous=true;rec.interimResults=true;rec.lang='en-US';
+    let missT=0,gotSince=false;
+    const missed=()=>{if(gotSince||talking||!listening)return;lisShow(true,'');$('heardT').textContent='Voice heard, didn\'t catch that. Say it again.';const ph=$('pheard');if(ph)ph.textContent='Voice heard, didn\'t catch that. Say it again.';speak=true;say('Say that again.')};
+    rec.onspeechstart=()=>{gotSince=false;clearTimeout(missT);$('lisT').textContent='Hearing you…'};
+    rec.onspeechend=()=>{clearTimeout(missT);missT=setTimeout(missed,1800)};
+    rec.onnomatch=()=>{clearTimeout(missT);missed()};
     rec.onstart=()=>{lisShow(true)};rec.onaudiostart=()=>{lisShow(true)};
-    rec.onresult=e=>{gotAny=true;micFails=0;const r=e.results[e.results.length-1];const t=r[0].transcript.toLowerCase().trim();lisShow(true,t);
+    rec.onresult=e=>{gotAny=true;gotSince=true;clearTimeout(missT);micFails=0;const r=e.results[e.results.length-1];const t=r[0].transcript.toLowerCase().trim();lisShow(true,t);
       const idx=e.results.length-1+(r.isFinal?1000:0);
       const cmd=/\b(okay|ok|k|kay|okey|o\.?k\.?|alright|all right|yeah|yep|yes|sure|cool|go|next|got it|back|help|again|repeat|what|huh|slower|faster|stop|where|example|simpler|keys)\b/.test(t);
       if(!r.isFinal&&!cmd)return;if(Date.now()-lastHeardAt<900)return;
