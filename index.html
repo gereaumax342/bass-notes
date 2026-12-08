@@ -141,6 +141,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 <div class="pick" style="margin-top:10px">
 <select id="vpick" aria-label="Voice"><option value="">Voice: best on this phone</option></select>
 <select id="spick" aria-label="Talking speed"><option value="0.75">Talking speed: slow</option><option value="0.95">Talking speed: normal</option><option value="1.15">Talking speed: fast</option><option value="1.35">Talking speed: very fast</option></select>
+<select id="volpick" aria-label="App volume"><option value="1">App volume: 100%</option><option value="0.8">App volume: 80%</option><option value="0.6">App volume: 60%</option><option value="0.4">App volume: 40%</option></select>
 <select id="apick" aria-label="Next line"><option value="0">Next line: when I say okay</option><option value="2">Next line: auto after 2 sec</option><option value="5">Next line: auto after 5 sec</option><option value="10">Next line: auto after 10 sec</option></select>
 </div>
 <div class="toggles" style="margin-top:10px">
@@ -251,11 +252,11 @@ function chName(x){return x}
 function textFor(it){if(it.t==='ch')return chName(it.x);if(it.t==='m'){const left=chapters.filter(c=>c[0]>i).length;return "You're at "+it.x+" percent."+(it.x>=50&&it.x<100&&left?' '+left+' chapter'+(left>1?'s':'')+' left.':'')}
   if(it.t==='q'&&it.o)return it.x+' '+it.o.map((o,n)=>'ABCD'[n]+': '+o).join('. ');return it.x}
 function bestVoice(){try{if(vName){const m=speechSynthesis.getVoices().find(v=>v.name===vName);if(m)return m}const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;const score=v=>{const n=v.name;let x=0;if(/premium/i.test(n))x+=50;if(/enhanced/i.test(n))x+=40;if(/siri/i.test(n))x+=35;if(/natural|neural|online/i.test(n))x+=30;if(/google/i.test(n))x+=20;if(/samantha|ava|zoe|evan|nathan|aaron|nicky/i.test(n))x+=15;if(/en[-_]US/i.test(v.lang))x+=5;if(/compact|eloquence|fred|albert|zarvox|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|wobble|superstar|grandma|grandpa|rocko|shelley|reed|sandy|flo/i.test(n))x-=60;return x};return vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){return null}}
-let vName='',autoNext=0,aT=null;
+let vName='',autoNext=0,aT=null,vol=0.8,asleep=false;try{const v=+localStorage.getItem('okay-vol');if(v>0&&v<=1)vol=v}catch(e){}
 try{vName=localStorage.getItem('okay-voice')||'';autoNext=+localStorage.getItem('okay-auto')||0}catch(e){}
 function fillVoices(){const sel=$('vpick');if(!sel||!('speechSynthesis'in window))return;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));sel.innerHTML='<option value="">Voice: best on this phone</option>'+vs.map(v=>'<option>'+v.name.replace(/</g,'')+'</option>').join('');sel.value=vName}
 try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}
-function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet();clearTimeout(aT);if(autoNext>0&&!drill&&L[i]&&!isQ(L[i]))aT=setTimeout(()=>{if(!talking)okay()},autoNext*1000)};speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!speak||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const bv=bestVoice();if(bv){u.voice=bv;u.lang=bv.lang}u.rate=rate;u.volume=vol;u.onstart=()=>{talking=true};u.onend=u.onerror=()=>{talking=false;quiet();clearTimeout(aT);if(autoNext>0&&!drill&&L[i]&&!isQ(L[i]))aT=setTimeout(()=>{if(!talking)okay()},autoNext*1000)};speechSynthesis.speak(u)}catch(e){}}
 function quiet(){clearTimeout(t1);clearTimeout(t2);if(!speak&&!listening)return;t1=setTimeout(()=>say('Still here when you are ready.'),120000);t2=setTimeout(()=>{if(listening)toggleMic();note('Paused after 10 quiet minutes. Your spot is saved.')},600000)}
 function note(m,aloud){$('note').textContent=m;if(aloud)say(m)}
 function open(name,keepSpot=true){
@@ -417,6 +418,7 @@ $('export').onclick=()=>{const log=JSON.stringify({lesson:cur,when:new Date().to
 fillVoices();$('spick').value=[0.75,0.95,1.15,1.35].reduce((a,b)=>Math.abs(b-rate)<Math.abs(a-rate)?b:a);$('apick').value=String(autoNext);
 $('vpick').onchange=e=>{vName=e.target.value;try{localStorage.setItem('okay-voice',vName)}catch(x){}say('This is how I sound now.')};
 $('spick').onchange=e=>{rate=+e.target.value;try{localStorage.setItem('bassnotes-rate',String(rate))}catch(x){}say('Talking at this speed now.')};
+$('volpick').value=String(vol);$('volpick').onchange=e=>{vol=+e.target.value;try{localStorage.setItem('okay-vol',String(vol))}catch(x){}say('This is my volume now.')};
 $('apick').onchange=e=>{autoNext=+e.target.value;try{localStorage.setItem('okay-auto',String(autoNext))}catch(x){}note(autoNext?'Next line plays on its own after '+autoNext+' seconds. Questions still wait for you.':'Next line waits for you to say okay.',true)};
 $('idk').onclick=idk;$('drill').onclick=startDrill;$('slow').onclick=()=>speed(-0.1);$('fast').onclick=()=>speed(0.1);
 $('chapter').onchange=e=>{const v=+e.target.value;restarts[v]=(restarts[v]||0)+1;i=v;drill=null;render();sg().R++;checkFit();if(restarts[v]>=2&&!suggesting)note('Two restarts means switch. Don\'t repeat a third time: try the key drill or turn Question mode on.')};
@@ -427,9 +429,15 @@ $('voice').onclick=()=>{speak=!speak;
   $('voice').setAttribute('aria-pressed',speak);$('voice').textContent='Read aloud: '+(speak?'on':'off');
   if(speak)say(textFor(L[i]));else{try{speechSynthesis.cancel()}catch(e){}}};
 function heard(t){t=t.toLowerCase();
+  if(asleep){if(/start listening|wake up|listen again|i'?m back/.test(t)){asleep=false;speak=true;say('I am listening again.')}return}
+  if(/stop listening|mute|don'?t listen|go to sleep/.test(t)){asleep=true;try{speechSynthesis.cancel()}catch(x){}clearTimeout(aT);note('Not listening. Say start listening to wake me.',true);return}
+  if(/pause|stop studying|hold on|take a break/.test(t)){try{speechSynthesis.cancel()}catch(x){}clearTimeout(aT);note('Paused. Say resume to keep going.',true);return}
+  if(/resume|start studying|keep going|continue|let'?s go/.test(t)&&$('home').hidden){speak=true;try{render(true)}catch(x){say('Back to it.')}return}
+  if(/louder|volume up/.test(t)){vol=Math.min(1,+(vol+0.2).toFixed(1));try{localStorage.setItem('okay-vol',String(vol));$('volpick').value=String(vol)}catch(x){}say('Louder.');return}
+  if(/quieter|softer|volume down/.test(t)){vol=Math.max(0.2,+(vol-0.2).toFixed(1));try{localStorage.setItem('okay-vol',String(vol));$('volpick').value=String(vol)}catch(x){}say('Quieter.');return}
   const NUM={one:1,two:2,three:3,four:4,five:5,six:6,'1':1,'2':2,'3':3,'4':4,'5':5,'6':6,first:1,second:2,third:3};
   if(!$('home').hidden){const w=t.split(/\s+/).map(x=>NUM[x]).find(Boolean);const bs=[...$('hlist').children];if(w&&bs[w-1]){bs[w-1].onclick();return}if(/how|tutorial/.test(t)){$('hhow').onclick();return}speak=true;say(homeSpeech());return}
-  if(/\b(options|menu|commands|what can i say)\b/.test(t)){speak=true;say('You can say: okay, go back, help me, example, break it down, I don\'t know, skip, faster, slower, change voice, auto on, auto off, where am I, pocket mode, stop, or home.');return}
+  if(/\b(options|menu|commands|what can i say)\b/.test(t)){speak=true;say('You can say: okay, go back, help me, example, break it down, I don\'t know, skip, faster, slower, louder, quieter, change voice, pause, resume, stop listening, auto on, auto off, where am I, pocket mode, stop, or home.');return}
   if(/\b(home|main menu|change lesson|other lesson)\b/.test(t)){showHome();speak=true;say(homeSpeech());return}
   if(/change voice|next voice|different voice/.test(t)){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(vs.length){const k=vs.findIndex(v=>v.name===(bestVoice()||{}).name);vName=vs[(k+1)%vs.length].name;try{localStorage.setItem('okay-voice',vName)}catch(x){}try{$('vpick').value=vName}catch(x){}say('This is my new voice.')}return}
   if(/auto (on|next)|keep going|hands free/.test(t)){autoNext=5;try{localStorage.setItem('okay-auto','5');$('apick').value='5'}catch(x){}say('Auto on. I will move on after 5 seconds.');return}
