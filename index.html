@@ -45,6 +45,9 @@ textarea{min-height:110px;font-size:14px}
 .wbox .okay{min-height:0;font-size:28px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .big{background:var(--panel);border:1px solid var(--line);border-radius:18px;font-family:var(--display);font-weight:700;font-size:22px;padding:22px 8px;min-height:84px}
+.okay.big{background:var(--accent);color:var(--accent-ink);border:0}
+button[data-say].okay::after{opacity:.95}
+.big{color:var(--ink)}
 .okay:active{transform:translateY(1px)}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row button,.toggles button,.small{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 6px;font-size:15px}
@@ -72,6 +75,7 @@ details ol{padding-left:20px;margin:10px 0;display:flex;flex-direction:column;ga
 #home .big{font-size:22px;padding:24px 18px;text-align:left;border-radius:18px;width:100%}
 #home .help{background:none;border:1px solid var(--line);color:var(--muted);padding:14px;border-radius:14px;font-size:16px}
 #homeBtn{margin-left:auto}
+button[data-say]::after{content:"Say: \"" attr(data-say) "\"";display:block;font-size:15px;font-weight:700;opacity:.85;margin-top:4px;font-style:italic}
 html,body{overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
 .app .card{flex:3 1 0;min-height:0;overflow:auto;justify-content:center}
 .app .okay{flex:2 1 0;min-height:80px;max-height:220px}
@@ -544,7 +548,7 @@ if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(
 let seen=false;try{seen=!!localStorage.getItem('bassnotes-seen')}catch(e){}if(isNew&&!seen)$('welcome').hidden=false;
 
 function showHome(){const L2=$('hlist');L2.innerHTML='';const skip=[TUT.title,WHY.title,DEMO.title];const names=Object.keys(lessons).filter(n=>!skip.includes(n));names.sort((a,b)=>(b===FIN3.title)-(a===FIN3.title));
-for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n)};L2.appendChild(b)}
+for(const n of names){const b=document.createElement('button');b.className='okay big';b.textContent=n;b.dataset.say=String(L2.children.length+1);b.onclick=()=>{$('home').hidden=true;$('welcome').hidden=true;open(n)};L2.appendChild(b)}
 $('home').hidden=false}
 $('htalk').onclick=()=>{speak=true;try{if(!listening)toggleMic()}catch(e){}say(homeSpeech())};$('hhow').onclick=()=>{$('home').hidden=true;open(TUT.title)};
 try{const hdr=document.querySelector('header');const hb=document.createElement('button');hb.id='homeBtn';hb.className='small';hb.textContent='Home';hb.onclick=showHome;hdr.appendChild(hb)}catch(e){}
@@ -565,5 +569,5 @@ $('aup').onclick=async()=>{if(!SB)return;const {data,error}=await SB.auth.signUp
 $('aout').onclick=async()=>{await pushSync();await SB.auth.signOut();SBU=null;paintAcct()};
 initAcct();
 </script>
-</body>
+<script>try{const SAY={okay:'okay',goback:'go back',help:'help me',pk:'pocket',htalk:'options',hhow:'how',homeBtn:'home',again:'again',stop:'pause',skip:'skip',slow:'slower',fast:'faster',where:'where am i',example:'example',idk:"I don't know"};for(const k in SAY){const e=document.getElementById(k);if(e)e.dataset.say=SAY[k]}}catch(e){}</script></body>
 </html>
