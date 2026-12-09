@@ -345,7 +345,7 @@ function render(talk=true){
   $('okay').textContent=it.t==='q'&&!it.o?'Show answer':'Okay';
   if(it.t==='cq')choices(labelsOf(it.set),answer);
   if(it.t==='q'&&it.o)choices(it.o.map((o,n)=>'ABCD'[n]+': '+o),l=>answerOpt(it.o['ABCD'.indexOf(l[0])]));
-  const p=pctAt(i);{const raw=L.length>1?Math.min(1,i/(L.length-1)):1;const f=Math.max(p/100,1-Math.pow(1-raw,1.7));const v=Math.min(100,f*100);const pe=$('pct');$('fill').style.width=v+'%';pe.textContent=(v>=100?100:v.toFixed(1))+'%';pe.classList.remove('bump');void pe.offsetWidth;pe.classList.add('bump')}
+  const p=pctAt(i);{const raw=L.length>1?Math.min(1,i/(L.length-1)):1;const f=raw;const v=Math.min(100,f*100);const pe=$('pct');$('fill').style.width=v+'%';pe.textContent=(v>=100?100:v.toFixed(1))+'%';pe.classList.remove('bump');void pe.offsetWidth;pe.classList.add('bump')}
   if(chapters.length)$('chapter').value=chapterOf(i)[0];
   if(mode==='learn'&&!scope){try{localStorage.setItem('bassnotes-spot-'+cur,String(i));localStorage.setItem('bassnotes-pct-'+cur,String(p))}catch(e){}}
   if($('sub'))$('sub').textContent=cur+(mode!=='learn'?' ('+mode+')':'');if(!brk&&sess.active>2700){brk=true;note('You have been at it about 45 minutes. A short break helps it stick. Your spot is saved.',true)}
