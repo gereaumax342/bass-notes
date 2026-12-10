@@ -24,7 +24,7 @@
     "files": ["main.js", "preload.js", "package.json"],
     "extraResources": [{ "from": "web", "to": "web" }],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "LockIn-Study-Setup.${ext}" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "LockIn Study" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "LockIn Study" },
     "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.education", "artifactName": "LockIn-Study-Mac.${ext}", "identity": null,
       "extendInfo": { "NSMicrophoneUsageDescription": "Okay Study listens for you to say okay, go back, slower or faster." } },
     "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Education", "artifactName": "LockIn-Study-Linux.${ext}" }
