@@ -28,32 +28,19 @@ jobs:
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-${{ matrix.os }}
-          path: |
-            desktop/dist/LockIn-Study-Setup.exe
-            desktop/dist/LockIn-Study-Mac.dmg
-            desktop/dist/LockIn-Study-Linux.AppImage
-          if-no-files-found: ignore
-  release:
-    needs: build
-    if: always()          # publish whatever built, even if one computer type had to wait
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-      - run: ls -la out
+      # each computer type publishes its own installer as soon as it's built (Mac runners can queue for a long time)
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-build-{0}', github.run_number) }}
+          tag_name: desktop-v1.0.${{ github.run_number }}
           name: LockIn Study for Windows, Mac and Linux
           make_latest: true
+          fail_on_unmatched_files: false
           body: |
             **LockIn Study desktop app.** Install it, sign in, and study. The AI runs on your own computer: free, private, and offline after a one-time download.
             - **Windows:** LockIn-Study-Setup.exe. If Windows says "Windows protected your PC", click More info, then Run anyway.
             - **Mac:** LockIn-Study-Mac.dmg. Drag it to Applications. The first time, right-click the app and choose Open (or System Settings, Privacy & Security, Open Anyway).
             - **Linux:** LockIn-Study-Linux.AppImage. Make it executable and run it.
-          files: out/*
+          files: |
+            desktop/dist/LockIn-Study-Setup.exe
+            desktop/dist/LockIn-Study-Mac.dmg
+            desktop/dist/LockIn-Study-Linux.AppImage
