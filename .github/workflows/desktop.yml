@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-13, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -38,6 +38,7 @@ jobs:
           if-no-files-found: ignore
   release:
     needs: build
+    if: always()          # publish whatever built, even if one computer type had to wait
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
