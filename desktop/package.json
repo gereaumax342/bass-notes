@@ -1,0 +1,32 @@
+{
+  "name": "lockin-study",
+  "productName": "LockIn Study",
+  "version": "1.0.0",
+  "description": "LockIn Study: turn your notes into a study game, with an AI that runs on your own computer. Includes Okay Study.",
+  "author": "LockIn Study LLC",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "web": "node fetch-web.js",
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.lockinstudy.app",
+    "productName": "LockIn Study",
+    "copyright": "Copyright 2026 LockIn Study LLC",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [{ "from": "web", "to": "web" }],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "LockIn-Study-Setup.${ext}" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "LockIn Study" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.education", "artifactName": "LockIn-Study-Mac.${ext}", "identity": null,
+      "extendInfo": { "NSMicrophoneUsageDescription": "Okay Study listens for you to say okay, go back, slower or faster." } },
+    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Education", "artifactName": "LockIn-Study-Linux.${ext}" }
+  }
+}
