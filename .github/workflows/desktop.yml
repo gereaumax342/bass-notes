@@ -28,23 +28,14 @@ jobs:
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      # Microsoft Store package (MSIX). The Store signs it for free, which is the only free way to ship a
-      # Windows download with no "Windows protected your PC" box. It builds only after Max has a Store
-      # developer account and has reserved the app name, and the three values from Partner Center
-      # (Product identity page) are saved as repository variables: MS_IDENTITY_NAME, MS_PUBLISHER,
-      # MS_PUBLISHER_NAME. Until then this step is skipped and nothing else changes.
+      # Microsoft Store package. The Store signs it for free, so a Store install shows no "Windows protected
+      # your PC" box. The identity values (from Partner Center, Product identity) live in desktop/package.json.
+      # Each Store submission needs a higher version, so the version follows the run number.
       - name: Microsoft Store package
-        if: runner.os == 'Windows' && vars.MS_IDENTITY_NAME != ''
+        if: runner.os == 'Windows'
         continue-on-error: true
         shell: bash
-        run: >
-          npx electron-builder --win appx --publish never
-          -c.appx.identityName="${{ vars.MS_IDENTITY_NAME }}"
-          -c.appx.publisher="${{ vars.MS_PUBLISHER }}"
-          -c.appx.publisherDisplayName="${{ vars.MS_PUBLISHER_NAME }}"
-          -c.appx.applicationId=LockInStudy
-          -c.appx.displayName="LockIn Study"
-          -c.appx.artifactName=LockIn-Study-Store.appx
+        run: npx electron-builder --win appx --publish never -c.extraMetadata.version=1.0.${{ github.run_number }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       # each computer type publishes its own installer as soon as it's built (Mac runners can queue for a long time)

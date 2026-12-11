@@ -20,13 +20,77 @@
     "appId": "com.lockinstudy.app",
     "productName": "LockIn Study",
     "copyright": "Copyright 2026 LockIn Study LLC",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "package.json"],
-    "extraResources": [{ "from": "web", "to": "web" }],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "LockIn-Study-Setup.${ext}" },
-    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "LockIn Study" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.education", "artifactName": "LockIn-Study-Mac.${ext}", "identity": null,
-      "extendInfo": { "NSMicrophoneUsageDescription": "Okay Study listens for you to say okay, go back, slower or faster." } },
-    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Education", "artifactName": "LockIn-Study-Linux.${ext}" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "web",
+        "to": "web"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "LockIn-Study-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LockIn Study"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.education",
+      "artifactName": "LockIn-Study-Mac.${ext}",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Okay Study listens for you to say okay, go back, slower or faster."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Education",
+      "artifactName": "LockIn-Study-Linux.${ext}"
+    },
+    "appx": {
+      "identityName": "LOCKINSTUDYLLC.LockInStudy",
+      "publisher": "CN=50A8FA43-4CCA-4643-A6A3-53565BA163A1",
+      "publisherDisplayName": "LOCKIN STUDY LLC",
+      "applicationId": "LockInStudy",
+      "displayName": "LockIn Study",
+      "backgroundColor": "#14182b",
+      "languages": [
+        "en-US"
+      ],
+      "artifactName": "LockIn-Study-Store.appx"
+    }
   }
 }
