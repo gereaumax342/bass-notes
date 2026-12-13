@@ -4,7 +4,7 @@
 //   free for the student, free for LockIn Study LLC, private, and it works offline after one download.
 // - Accounts, codes and syncing still talk to lockinstudy.vercel.app when there's internet.
 // - The app keeps itself up to date: every file it shows is quietly refreshed from the site for next time.
-const { app, BrowserWindow, protocol, net, shell, session, Menu } = require("electron");
+const { app, BrowserWindow, protocol, net, shell, session, Menu, ipcMain } = require("electron");
 const path = require("path"), fs = require("fs"), fsp = fs.promises;
 
 const SITE = "https://lockinstudy.vercel.app";
@@ -87,13 +87,24 @@ function external(url) {
   try { const u = new URL(url); if (["https:", "http:", "mailto:", "sms:", "tel:"].includes(u.protocol)) shell.openExternal(url); } catch (e) {}
 }
 
+// Remembers whether you left LockIn in full screen, so it opens the same way next time.
+const PREFS = () => path.join(app.getPath("userData"), "window.json");
+function readPrefs() { try { return JSON.parse(require("fs").readFileSync(PREFS(), "utf8")) || {}; } catch (e) { return {}; } }
+function savePrefs(p) { try { require("fs").writeFileSync(PREFS(), JSON.stringify(p)); } catch (e) {} }
+
 function createWindow() {
+  const prefs = readPrefs();
   const win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 380, minHeight: 600, backgroundColor: "#0f1220", show: false, title: "LockIn Study",
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, spellcheck: true, backgroundThrottling: false }
   });
-  win.once("ready-to-show", () => win.show());
+  // Opens filling the screen like any app: maximized, or full screen if that is how you left it.
+  win.once("ready-to-show", () => { if (prefs.fullscreen) win.setFullScreen(true); else win.maximize(); win.show(); });
+  const tell = () => { const f = win.isFullScreen(); savePrefs({ fullscreen: f }); try { win.webContents.send("lk-fs", f); } catch (e) {} };
+  win.on("enter-full-screen", tell); win.on("leave-full-screen", tell);
+  // F11 toggles full screen (there is no menu bar to do it from)
+  win.webContents.on("before-input-event", (e, input) => { if (input.type === "keyDown" && input.key === "F11") { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); } });
   // Links to other sites (checkout, ChatGPT, email, texting Max) open in the normal browser / phone apps
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith(START)) return { action: "allow" }; external(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => {
@@ -104,6 +115,9 @@ function createWindow() {
   win.loadURL(START);
   return win;
 }
+
+ipcMain.on("lk-fs-toggle", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!w.isFullScreen()); });
+ipcMain.handle("lk-fs-get", (e) => { const w = BrowserWindow.fromWebContents(e.sender); return !!(w && w.isFullScreen()); });
 
 app.whenReady().then(() => {
   protocol.handle(SCHEME, serve);
